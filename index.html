@@ -72,7 +72,7 @@ main{padding:26px 0 60px}
 .note p{margin:0;flex:1 1 260px}
 .btn{border:0;border-radius:999px;background:var(--ink);color:var(--bg);font-weight:600;min-height:44px;padding:0 18px;cursor:pointer;font-size:15px}
 .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
-.player{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center;margin-bottom:8px}
+.player{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;margin-bottom:8px}
 .play{width:52px;height:52px;border-radius:50%;border:0;background:var(--acc);color:#fff;cursor:pointer;display:grid;place-items:center}
 .play svg{width:20px;height:20px}
 .tlw{overflow-x:auto;border-radius:12px;background:var(--card);scrollbar-width:thin}
@@ -123,6 +123,7 @@ h2.sec{font-size:22px;margin:0 0 12px}
 .ha button{min-height:40px;padding:0 12px;font-size:14px}
 .hi input{font:inherit;font-size:16px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
 @media(max-width:600px){.hi{grid-template-columns:minmax(0,1fr)}.ha{grid-column:1;grid-row:auto;justify-content:flex-start}.hc{white-space:normal}}
+@media(max-width:600px){.player{grid-template-columns:auto minmax(0,1fr)}#saveA{grid-column:1/-1;justify-self:start}}
 .how{border-top:1px solid var(--line);padding-top:18px;color:var(--mute);font-size:14px;max-width:760px}
 .how summary{cursor:pointer;color:var(--ink);font-weight:600;min-height:44px;display:flex;align-items:center}
 .toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translate(-50%,140%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:15px;transition:transform .25s,opacity .25s;z-index:5;opacity:0;visibility:hidden}
@@ -148,7 +149,7 @@ h2.sec{font-size:22px;margin:0 0 12px}
    <div class="opt"><span>Chord changes</span><div class="seg" id="speed" role="group" aria-label="Chord changes">
     <button data-v="fast">Fast</button><button data-v="medium">Medium</button><button data-v="slow">Slow</button></div></div>
   </div>
-  <div class="file"><label for="fin">Or open an audio file</label><input type="file" id="fin" accept="audio/*,video/*"></div>
+  <div class="file"><label for="fin">Or open an audio or video file</label><input type="file" id="fin" accept="audio/*,video/*"></div>
  </div>
 </header>
 
@@ -169,6 +170,7 @@ h2.sec{font-size:22px;margin:0 0 12px}
   <div class="player">
    <button class="play" id="play" aria-label="Play recording"></button>
    <div class="tlw" id="tlw"><div class="tl" id="tl"><div class="ph" id="ph"></div></div></div>
+   <button class="btn ghost" id="saveA">Save audio</button>
   </div>
   <div class="tcap"><span>Tap a block to jump there</span><span id="tdur"></span></div>
   <div class="grid2">
@@ -192,6 +194,7 @@ h2.sec{font-size:22px;margin:0 0 12px}
   <p>Where the sound is unclear it uses music theory: it works out the key, then prefers chords that belong to that key, that follow common moves (such as V to I) and that repeat elsewhere in the recording. Those chords are marked with a dashed outline and the next most likely options are listed.</p>
   <p>A capo or a different tuning cannot be heard directly, because a G shape with a capo on fret 2 makes exactly the same notes as an A chord. The page only suggests one when there are clues: notes lower than a standard low E suggest a lowered tuning, and chords that become simple open shapes with a capo suggest a capo. Set them yourself when you know. With a capo set, diagrams count frets from the capo, so the capo acts as the nut.</p>
   <p>Works best with one guitar, close to the microphone, in a quiet room. Singing, drums or a band make results less reliable. Recordings stop automatically after 10 minutes to protect the phone's memory.</p>
+  <p>You can also open a video, such as a screen recording. Only its sound is used. Save audio gives you the sound as a WAV file you can keep, play or send. WAV files are large, roughly 10 MB a minute for a video's sound.</p>
  </details>
 </main>
 <div class="toast" id="toast"></div>
@@ -831,7 +834,7 @@ G.CE = { makeFFT, setOn: v => { ON = v; }, ROOTS, Q, analyse, notePositions, not
 const $ = s => document.getElementById(s);
 const CE = window.CE, MAXS = 600, LAM = { fast: .2, medium: .35, slow: .6 };
 const COLS = ['#ffb4a2','#ffd27a','#b9e4a8','#9fd6e6','#c9b6f2','#f6b0d6','#ffc48c','#a8d8c8','#f3e08a','#b7c8f5','#e8b8a0','#c2e09a'];
-const st = { capo: 0, tuning: 'std', speed: 'fast', raw: null, rawSr: 0, res: null, audio: null, url: null, cur: -1, sel: null };
+const st = { full: null, capo: 0, tuning: 'std', speed: 'fast', raw: null, rawSr: 0, res: null, audio: null, url: null, cur: -1, sel: null };
 try { const s = JSON.parse(localStorage.getItem('cf-set') || '{}'); if (s.capo >= 0) st.capo = s.capo; if (s.tuning) st.tuning = s.tuning; if (LAM[s.speed]) st.speed = s.speed; } catch (e) {}
 const save = () => { try { localStorage.setItem('cf-set', JSON.stringify({ capo: st.capo, tuning: st.tuning, speed: st.speed })); } catch (e) {} };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -862,12 +865,12 @@ $('rec').onclick = () => recOn ? stop() : start();
 async function start() {
   showErr('');
   if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia)
-    return showErr('This page can only use the microphone when it is opened from a secure web address (https). Open the hosted link, or use "Or open an audio file" below.');
+    return showErr('This page can only use the microphone when it is opened from a secure web address (https). Open the hosted link, or use "Or open an audio or video file" below.');
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } });
   } catch (e) {
     const n = e && e.name;
-    if (window.self !== window.top) return showErr('The microphone is not available in this preview window. Open the hosted link of Chord Finder in Safari or Chrome, or use "Or open an audio file" below.');
+    if (window.self !== window.top) return showErr('The microphone is not available in this preview window. Open the hosted link of Chord Finder in Safari or Chrome, or use "Or open an audio or video file" below.');
     return showErr(n === 'NotAllowedError' || n === 'SecurityError'
       ? 'Microphone access was blocked. On iPhone: Settings, Safari, Microphone, set to Ask or Allow, then reload. On a computer: click the icon left of the web address and allow the microphone. If you are viewing this inside another app, open it in Safari or Chrome instead.'
       : n === 'NotFoundError' ? 'No microphone was found on this device.' : 'The microphone could not be started (' + (n || 'unknown error') + ').');
@@ -923,13 +926,15 @@ function stop() {
   $('live').innerHTML = '';
   const x = new Float32Array(len); let o = 0; for (const c of chunks) { x.set(c, o); o += c.length; } chunks = [];
   if (len < recSr * 0.5) { setStatus('That was too short. Record at least a second or two.'); $('timer').textContent = ''; return; }
-  st.raw = x; st.rawSr = recSr; st.histId = null; st.src = 'Recording'; analyse();
+  st.raw = x; st.rawSr = recSr; st.full = { chs: [x], sr: recSr }; st.histId = null; st.src = 'Recording'; analyse();
 }
 
 // ---------- file ----------
 $('fin').onchange = async e => {
   const f = e.target.files[0]; if (!f) return; e.target.value = '';
-  showErr(''); setStatus('Opening ' + f.name + '…');
+  showErr(''); const vid = /^video\//.test(f.type) || /\.(mp4|mov|m4v|webm|3gp)$/i.test(f.name);
+  setStatus((vid ? 'Taking the sound out of ' : 'Opening ') + f.name + '…');
+  if (f.size > 600e6) toast('Large file. This may take a while or fail on a phone.');
   try {
     const ab = await f.arrayBuffer();
     const ac = new (window.AudioContext || window.webkitAudioContext)();
@@ -937,9 +942,11 @@ $('fin').onchange = async e => {
     ac.close && ac.close();
     const n = Math.min(b.length, Math.floor(b.sampleRate * MAXS)), x = new Float32Array(n);
     for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) x[i] += d[i] / b.numberOfChannels; }
-    if (b.length > n) toast('Only the first 10 minutes are analysed');
+    if (b.length > n) toast('Only the first 10 minutes are analysed. Save audio still gives you all of it.');
+    const keep = Math.min(b.length, Math.floor(b.sampleRate * 1800));
+    st.full = { chs: Array.from({ length: Math.min(2, b.numberOfChannels) }, (_, c) => b.getChannelData(c).subarray(0, keep)), sr: b.sampleRate };
     stopPlayback(); st.raw = x; st.rawSr = b.sampleRate; st.histId = null; st.src = f.name.replace(/\.[^.]+$/, ''); analyse();
-  } catch (err) { setStatus(''); showErr('That file could not be read as audio. Try an MP3, M4A or WAV file.'); }
+  } catch (err) { setStatus(''); showErr(vid ? 'The sound could not be taken out of this video on this browser. Try Safari or Chrome, or a shorter clip. Screen recordings saved as MP4 or MOV usually work.' : 'That file could not be read as audio. Try an MP3, M4A, WAV or video file.'); }
 };
 
 // ---------- analysis ----------
@@ -1160,6 +1167,32 @@ function diagram(sh, big) {
   return s + '</svg>';
 }
 
+// ---------- save audio ----------
+function wavMulti(chs, sr) {
+  const nc = chs.length, n = chs[0].length, buf = new ArrayBuffer(44 + n * nc * 2), v = new DataView(buf);
+  const w = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * nc * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
+  v.setUint16(22, nc, true); v.setUint32(24, sr, true); v.setUint32(28, sr * nc * 2, true); v.setUint16(32, nc * 2, true); v.setUint16(34, 16, true);
+  w(36, 'data'); v.setUint32(40, n * nc * 2, true);
+  let o = 44; for (let i = 0; i < n; i++) for (let c = 0; c < nc; c++) { const x = Math.max(-1, Math.min(1, chs[c][i])); v.setInt16(o, x < 0 ? x * 32768 : x * 32767, true); o += 2; }
+  return buf;
+}
+$('saveA').onclick = async () => {
+  const src = st.full || (st.res && st.res.x ? { chs: [st.res.x], sr: st.res.sr } : null);
+  if (!src) return toast('No audio stored for this one');
+  const h = loadH().find(e => e.id === st.histId);
+  const base = ((h && h.name) || st.src || 'Chord Finder').replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Chord Finder';
+  const file = new File([wavMulti(src.chs, Math.round(src.sr))], base + ' audio.wav', { type: 'audio/wav' });
+  const mobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent));
+  if (mobile && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: file.name }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  const url = URL.createObjectURL(file), a = document.createElement('a');
+  a.href = url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+  toast('Saving ' + file.name + ' (' + (file.size / 1048576).toFixed(1) + ' MB)');
+};
+
 // ---------- history ----------
 const HK = 'cf-hist', MAXH = 60, MAXAUDIO = 25;
 const loadH = () => { try { return JSON.parse(localStorage.getItem(HK) || '[]'); } catch (e) { return []; } };
@@ -1218,7 +1251,7 @@ $('hist').onclick = async e => {
   }
   if (a === 'open') {
     stopPlayback();
-    st.histId = id; st.raw = null;
+    st.histId = id; st.raw = null; st.full = null;
     st.res = { segs: it.segs, key: it.key, cents: it.cents || 0, tuning: it.tuning, capo: it.capo, dur: it.dur, sr: it.sr, x: null };
     if (it.audio) {
       try { const buf = await idb('readonly', s => s.get(id));
