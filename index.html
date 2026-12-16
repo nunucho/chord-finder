@@ -930,9 +930,54 @@ function stop() {
 }
 
 // ---------- file ----------
+function useAudio(chs, sr, name) {
+  const n0 = chs[0].length, n = Math.min(n0, Math.floor(sr * MAXS)), x = new Float32Array(n);
+  for (const d of chs) for (let i = 0; i < n; i++) x[i] += d[i] / chs.length;
+  if (n0 > n) toast('Only the first 10 minutes are analysed. Save audio still gives you all of it.');
+  const keep = Math.min(n0, Math.floor(sr * 1800));
+  st.full = { chs: chs.slice(0, 2).map(d => d.subarray(0, keep)), sr };
+  stopPlayback(); st.raw = x; st.rawSr = sr; st.histId = null; st.src = name.replace(/\.[^.]+$/, ''); analyse();
+}
+function offerBtn(msg, label, fn) {
+  const e = $('err'); e.innerHTML = esc(msg) + '<br><button class="btn" style="margin-top:10px" id="errBtn">' + esc(label) + '</button>';
+  e.classList.add('on'); $('errBtn').onclick = () => { e.classList.remove('on'); e.textContent = ''; fn(); };
+}
+// Fallback for videos the browser cannot decode directly (iPhone screen recordings):
+// play the video silently at double speed with pitch correction off, capture the sound, then slow it back down.
+async function viaPlayback(f) {
+  const RATE = 2, url = URL.createObjectURL(f), v = document.createElement('video');
+  v.playsInline = true; v.preload = 'auto'; v.src = url;
+  v.preservesPitch = false; v.webkitPreservesPitch = false; v.mozPreservesPitch = false;
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  try {
+    if (ctx.state === 'suspended') await ctx.resume();
+    await new Promise((res, rej) => { v.onloadedmetadata = res; v.onerror = () => rej(new Error('video')); setTimeout(() => rej(new Error('timeout')), 20000); });
+    const dur = Math.min(v.duration || 0, 1800); if (!dur) throw new Error('no duration');
+    const src = ctx.createMediaElementSource(v), proc = ctx.createScriptProcessor(4096, 2, 2), mute = ctx.createGain(); mute.gain.value = 0;
+    const L = [], R = []; let on = false;
+    proc.onaudioprocess = e => { if (!on) return; const ib = e.inputBuffer; L.push(new Float32Array(ib.getChannelData(0))); R.push(new Float32Array(ib.numberOfChannels > 1 ? ib.getChannelData(1) : ib.getChannelData(0))); };
+    src.connect(proc); proc.connect(mute); mute.connect(ctx.destination);
+    stage.classList.add('busy'); const bar = $('prog').firstElementChild; bar.style.width = '0';
+    v.playbackRate = RATE; v.muted = false; v.volume = 1;
+    on = true; await v.play(); v.playbackRate = RATE;
+    await new Promise(res => {
+      const tick = () => { bar.style.width = Math.min(100, v.currentTime / dur * 100).toFixed(0) + '%'; setStatus('Taking the sound out… ' + fmt0(v.currentTime) + ' of ' + fmt0(dur) + '. Keep this page open.'); if (v.ended || v.currentTime >= dur) return res(); setTimeout(tick, 250); };
+      v.onended = res; tick();
+    });
+    on = false; v.pause();
+    const join = a => { let n = 0; for (const c of a) n += c.length; const o = new Float32Array(n); let k = 0; for (const c of a) { o.set(c, k); k += c.length; } return o; };
+    const l = join(L), r = join(R); stage.classList.remove('busy');
+    let pk = 0; for (let i = 0; i < l.length; i += 64) pk = Math.max(pk, Math.abs(l[i]), Math.abs(r[i]));
+    if (pk < 1e-4) throw new Error('silent');
+    useAudio([l, r], ctx.sampleRate / RATE, f.name);
+  } catch (err) {
+    stage.classList.remove('busy'); setStatus('');
+    showErr(err && err.message === 'silent' ? 'This video seems to have no sound. If it is a screen recording, check that the microphone was on when you recorded it.' : 'The sound could not be taken out of this video on this browser. Try Safari or Chrome, or a shorter clip.');
+  } finally { try { ctx.close(); } catch (e) {} URL.revokeObjectURL(url); }
+}
 $('fin').onchange = async e => {
   const f = e.target.files[0]; if (!f) return; e.target.value = '';
-  showErr(''); const vid = /^video\//.test(f.type) || /\.(mp4|mov|m4v|webm|3gp)$/i.test(f.name);
+  showErr(''); const vid = /^video\//.test(f.type) || /\.(mp4|mov|m4v|webm|3gp|qt)$/i.test(f.name);
   setStatus((vid ? 'Taking the sound out of ' : 'Opening ') + f.name + '…');
   if (f.size > 600e6) toast('Large file. This may take a while or fail on a phone.');
   try {
@@ -940,13 +985,12 @@ $('fin').onchange = async e => {
     const ac = new (window.AudioContext || window.webkitAudioContext)();
     const b = await new Promise((res, rej) => { const p = ac.decodeAudioData(ab, res, rej); if (p && p.then) p.then(res, rej); });
     ac.close && ac.close();
-    const n = Math.min(b.length, Math.floor(b.sampleRate * MAXS)), x = new Float32Array(n);
-    for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) x[i] += d[i] / b.numberOfChannels; }
-    if (b.length > n) toast('Only the first 10 minutes are analysed. Save audio still gives you all of it.');
-    const keep = Math.min(b.length, Math.floor(b.sampleRate * 1800));
-    st.full = { chs: Array.from({ length: Math.min(2, b.numberOfChannels) }, (_, c) => b.getChannelData(c).subarray(0, keep)), sr: b.sampleRate };
-    stopPlayback(); st.raw = x; st.rawSr = b.sampleRate; st.histId = null; st.src = f.name.replace(/\.[^.]+$/, ''); analyse();
-  } catch (err) { setStatus(''); showErr(vid ? 'The sound could not be taken out of this video on this browser. Try Safari or Chrome, or a shorter clip. Screen recordings saved as MP4 or MOV usually work.' : 'That file could not be read as audio. Try an MP3, M4A, WAV or video file.'); }
+    useAudio(Array.from({ length: b.numberOfChannels }, (_, c) => b.getChannelData(c)), b.sampleRate, f.name);
+  } catch (err) {
+    setStatus('');
+    if (vid) offerBtn('This video needs a different method: it plays silently in the background at double speed while the sound is captured. A 1-minute clip takes about 30 seconds.', 'Take the sound out', () => viaPlayback(f));
+    else showErr('That file could not be read as audio. Try an MP3, M4A, WAV or video file.');
+  }
 };
 
 // ---------- analysis ----------
