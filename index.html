@@ -144,7 +144,7 @@ h2.sec{font-size:22px;margin:0 0 12px}
 <body>
 <header class="stage" id="stage">
  <div class="wrap">
-  <div class="top"><h1>Chord Finder</h1><a href="#how">How it works</a></div>
+  <div class="top"><h1>Chord Finder <small style="font:500 12px Inter,sans-serif;opacity:.6">v8</small></h1><a href="#how">How it works</a></div>
   <div class="mid">
    <div class="live" id="live" aria-live="polite"></div>
    <button class="rbtn" id="rec" aria-pressed="false" aria-label="Press to record"><span>Press to record</span><i class="sq"></i></button>
@@ -1140,6 +1140,7 @@ async function viaPlayback(f, onProg) {
     return { chs: [join(L), join(R)], sr: ctx.sampleRate / RATE };
   } finally { try { ctx.close(); } catch (e) {} URL.revokeObjectURL(url); }
 }
+const within = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
 // read the audio track(s) straight out of an MP4/MOV file, decode each and mix them
 async function fromContainer(f) {
   const tracks = await window.extractAAC(f);
@@ -1147,7 +1148,7 @@ async function fromContainer(f) {
   try {
     const dec = [];
     for (const t of tracks) {
-      try { dec.push(await new Promise((res, rej) => { const p = ac.decodeAudioData(t, res, rej); if (p && p.then) p.then(res, rej); })); } catch (e) {}
+      try { dec.push(await within(new Promise((res, rej) => { const p = ac.decodeAudioData(t, res, rej); if (p && p.then) p.then(res, rej); }), 60000)); } catch (e) {}
     }
     if (!dec.length) throw new Error('decode');
     const sr = dec[0].sampleRate, n = Math.max(...dec.map(b => b.length)), L = new Float32Array(n), R = new Float32Array(n);
@@ -1200,6 +1201,9 @@ function vState(msg, btns, prog) {
   $('vBtns').innerHTML = (btns || []).map(([id, label, ghost]) => `<button class="btn${ghost ? ' ghost' : ''}" data-v="${id}">${esc(label)}</button>`).join('');
 }
 async function openVideo(f) {
+  try { await openVideo2(f); } catch (err) { $('vidW').hidden = false; vState('Something went wrong reading this video (' + (err && err.message || err) + '). Try another video, or tell Claude this message.', [['pick', 'Choose another video', true]]); }
+}
+async function openVideo2(f) {
   showErr(''); V.f = f; V.a = null;
   if (V.url) URL.revokeObjectURL(V.url); if (V.aurl) URL.revokeObjectURL(V.aurl);
   V.url = URL.createObjectURL(f); $('vPrev').src = V.url; $('vAud').hidden = true; $('vAud').removeAttribute('src');
@@ -1208,8 +1212,9 @@ async function openVideo(f) {
   vState('Getting the sound out of the video…', [], 0.05);
   if (f.size > 600e6) toast('Large video. This may take a while or fail on a phone.');
   let a = null;
-  try { a = await decodeFile(f); } catch (err) {}
-  if (!a) try { a = await fromContainer(f); } catch (err) {}
+  // fastest and most reliable first: read the sound track straight from the file
+  try { a = await fromContainer(f); } catch (err) {}
+  if (!a && V.f === f) try { a = await within(decodeFile(f), 45000); } catch (err) {}
   if (V.f !== f) return;
   if (a) return ready(a);
   vState('This video needs one more tap. The page will play it silently in the background and record the sound as it plays, so it takes as long as the video. Keep this page open.', [['slow', 'Take the sound out']]);
