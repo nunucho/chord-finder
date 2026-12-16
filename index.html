@@ -50,10 +50,10 @@ button,select{font:inherit;color:inherit}
 .opt select{background:transparent;border:0;color:var(--on);font-weight:600;min-height:40px;padding:0 6px;font-size:16px;cursor:pointer}
 .opt select option{color:#1a1210}
 .seg{display:flex;background:rgba(0,0,0,.18);border-radius:999px;padding:3px}
-.seg button{border:0;background:none;color:var(--on);min-height:38px;padding:0 12px;border-radius:999px;font-size:14px;font-weight:600;cursor:pointer;opacity:.75}
+.seg button{border:0;background:none;color:var(--on);min-height:38px;padding:0 11px;white-space:nowrap;border-radius:999px;font-size:14px;font-weight:600;cursor:pointer;opacity:.75}
 .seg button[aria-pressed=true]{background:var(--on);color:var(--wood);opacity:1}
 .file{color:var(--on);opacity:.75;font-size:14px;text-align:center;margin-top:14px;position:relative}
-.file label{text-decoration:underline;cursor:pointer;display:inline-block;padding:10px}
+.file label{text-decoration:underline;cursor:pointer;display:inline-block;padding:10px 12px}
 .file input{position:absolute;width:1px;height:1px;opacity:0}
 .err{background:#fff;color:#7a1408;border-radius:12px;padding:12px 16px;max-width:560px;font-size:15px;display:none;text-align:left}
 .err.on{display:block}
@@ -112,6 +112,15 @@ h2.sec{font-size:22px;margin:0 0 12px}
 .unc{display:grid;gap:8px;margin:18px 0 30px}
 .unc div{border-left:3px solid var(--warnl);padding:4px 0 4px 12px;font-size:15px}
 .unc i{font-style:normal;color:var(--mute);font-variant-numeric:tabular-nums;margin-right:8px}
+.vid{background:var(--card);border-radius:18px;padding:16px;margin-bottom:28px}
+.vh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}.vh h2{margin:0}
+.vg{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:600px){.vg{grid-template-columns:minmax(0,1fr)}}
+.vid video{width:100%;max-height:300px;border-radius:12px;background:#000}
+.vn{font-weight:600;margin:0 0 4px;overflow-wrap:anywhere}.vb p{margin:0 0 10px}
+.vprog{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-bottom:12px}.vprog i{display:block;height:100%;width:0;background:var(--acc)}
+.vid audio{width:100%;margin-bottom:12px}
+.vbtns{display:flex;flex-wrap:wrap;gap:8px}
 .hist{margin:34px 0 26px}
 .hnote{font-size:13px;color:var(--mute)}
 .hi{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;border-top:1px solid var(--line);padding:12px 0}
@@ -128,6 +137,7 @@ h2.sec{font-size:22px;margin:0 0 12px}
 .how summary{cursor:pointer;color:var(--ink);font-weight:600;min-height:44px;display:flex;align-items:center}
 .toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translate(-50%,140%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:15px;transition:transform .25s,opacity .25s;z-index:5;opacity:0;visibility:hidden}
 .toast.on{transform:translate(-50%,0);opacity:1;visibility:visible}
+@media(max-width:430px){.seg button{padding:0 8px;font-size:13px}.opt{padding-left:12px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -146,14 +156,28 @@ h2.sec{font-size:22px;margin:0 0 12px}
   <div class="opts">
    <div class="opt"><label for="capo">Capo</label><select id="capo"></select></div>
    <div class="opt"><label for="tuning">Tuning</label><select id="tuning"></select></div>
-   <div class="opt"><span>Chord changes</span><div class="seg" id="speed" role="group" aria-label="Chord changes">
-    <button data-v="fast">Fast</button><button data-v="medium">Medium</button><button data-v="slow">Slow</button></div></div>
+   <div class="opt"><span>Speed</span><div class="seg" id="speed" role="group" aria-label="Chord changes">
+    <button data-v="auto" id="autoB">Auto</button><button data-v="fast">Fast</button><button data-v="medium">Medium</button><button data-v="slow">Slow</button></div></div>
   </div>
-  <div class="file"><label for="fin">Or open an audio or video file</label><input type="file" id="fin" accept="audio/*,video/*"></div>
+  <div class="file"><label for="fin">Open an audio file</label><span aria-hidden="true">·</span><label for="vin">Use a video</label>
+   <input type="file" id="fin" accept="audio/*,video/*"><input type="file" id="vin" accept="video/*"></div>
  </div>
 </header>
 
 <main class="wrap" id="out">
+ <section class="vid" id="vidW" hidden>
+  <div class="vh"><h2 class="sec">Video to audio</h2><button class="btn ghost" id="vClose">Close</button></div>
+  <div class="vg">
+   <video id="vPrev" playsinline muted controls preload="metadata"></video>
+   <div class="vb">
+    <p class="vn" id="vName"></p>
+    <p id="vStat"></p>
+    <div class="vprog" id="vProg" hidden><i></i></div>
+    <audio id="vAud" controls hidden></audio>
+    <div class="vbtns" id="vBtns"></div>
+   </div>
+  </div>
+ </section>
  <div class="empty" id="empty">
   <h2>Record, then learn it</h2>
   <ol>
@@ -194,7 +218,7 @@ h2.sec{font-size:22px;margin:0 0 12px}
   <p>Where the sound is unclear it uses music theory: it works out the key, then prefers chords that belong to that key, that follow common moves (such as V to I) and that repeat elsewhere in the recording. Those chords are marked with a dashed outline and the next most likely options are listed.</p>
   <p>A capo or a different tuning cannot be heard directly, because a G shape with a capo on fret 2 makes exactly the same notes as an A chord. The page only suggests one when there are clues: notes lower than a standard low E suggest a lowered tuning, and chords that become simple open shapes with a capo suggest a capo. Set them yourself when you know. With a capo set, diagrams count frets from the capo, so the capo acts as the nut.</p>
   <p>Works best with one guitar, close to the microphone, in a quiet room. Singing, drums or a band make results less reliable. Recordings stop automatically after 10 minutes to protect the phone's memory.</p>
-  <p>You can also open a video, such as a screen recording. Only its sound is used. Save audio gives you the sound as a WAV file you can keep, play or send. WAV files are large, roughly 10 MB a minute for a video's sound.</p>
+  <p>"Use a video" takes the sound out of a video, such as a screen recording. You can listen to it, save it as an audio file, or have the chords found. The audio file is a WAV file you can keep, play or send. WAV files are large, roughly 10 MB a minute for a video's sound.</p>
  </details>
 </main>
 <div class="toast" id="toast"></div>
@@ -402,7 +426,7 @@ function goodMove(a, b) { // common progression moves between chord states
 // ---- main analysis ----
 async function analyse(raw, rawSr, opt = {}) {
   const prog = opt.onProgress || (() => {});
-  const lam = opt.lambda ?? 0.2;
+  let lam = typeof opt.lambda === 'number' ? opt.lambda : 0.2, speed = null;
   const { x, sr } = decimate(raw, rawSr);
   const { N1, N2, hop } = sizes(sr);
   const T = Math.max(1, Math.floor((x.length - N1) / hop) + 1);
@@ -415,7 +439,7 @@ async function analyse(raw, rawSr, opt = {}) {
   const sorted = Array.from(rms).sort((a, b) => a - b);
   const loud = sorted[Math.floor(sorted.length * 0.95)] || 0;
   const nf = sorted[Math.floor(sorted.length * 0.1)] || 0;
-  const thr = Math.max(0.003, loud * 0.08, Math.min(loud * 0.5, nf * 2.2));
+  const thr = Math.max(0.003, loud * 0.08, Math.min(loud * 0.12, nf * 2));
 
   // tuning offset (fraction of a semitone)
   let cx = 0, cy = 0;
@@ -471,6 +495,13 @@ async function analyse(raw, rawSr, opt = {}) {
   prog(0.82);
 
   // pass 1
+  if (typeof opt.lambda !== 'number') {
+    // auto: look at how long chords last when smoothing lightly, then pick the matching smoothing
+    const probe = toSegs(viterbi(S, T, 0.2), S, T, hop, sr).map(g => g.t1 - g.t0).filter(d => d >= 0.2).sort((a, b) => a - b);
+    const med = probe.length ? probe[probe.length >> 1] : 1;
+    speed = med < 0.9 ? 'fast' : med < 1.8 ? 'medium' : 'slow';
+    lam = { fast: 0.2, medium: 0.35, slow: 0.6 }[speed];
+  }
   const segs1 = toSegs(viterbi(S, T, lam), S, T, hop, sr);
   const key = estimateKey(segs1);
   // pass 2 with gentle key prior
@@ -547,7 +578,7 @@ async function analyse(raw, rawSr, opt = {}) {
   // capo suggestion
   const capo = suggestCapo(segs.filter(g => g.kind !== 'note'));
   prog(1);
-  return { segs, dur, key, cents, tuning, capo, x, sr };
+  return { segs, dur, key, cents, tuning, capo, x, sr, speed };
 }
 
 // turn mostly single-note stretches into individual notes
@@ -574,7 +605,11 @@ function splitNotes(segs, { rms, thr, MR, MP, MR2, MP2, T, hop, sr }) {
       }
       raw.push(m); if (m >= 0) lastM = m, lastT = t;
     }
-    if (v < 2 || mono / v < 0.5) { out.push(g); continue; }
+    // the start of the stretch must be single notes too: a strummed chord whose high strings die away
+    // leaves one low string ringing, which is still part of the chord
+    let hv = 0, hm = 0; const head = a + Math.max(3, Math.round((b - a) * 0.35));
+    for (let t = a; t < head && t < b; t++) if (rms[t] >= thr) { hv++; if (raw[t - a] >= 0) hm++; }
+    if (v < 2 || mono / v < 0.5 || (hv && hm / hv < 0.6)) { out.push(g); continue; }
     const nt = raw.map((m, i) => { if (m < 0) return -1; const w = raw.slice(Math.max(0, i - 2), i + 3).filter(v => v >= 0).sort((p, q) => p - q); return w[w.length >> 1]; });
     const runs = [];
     for (let i = 0; i < nt.length; i++) {
@@ -832,11 +867,11 @@ G.CE = { makeFFT, setOn: v => { ON = v; }, ROOTS, Q, analyse, notePositions, not
 <script>
 {
 const $ = s => document.getElementById(s);
-const CE = window.CE, MAXS = 600, LAM = { fast: .2, medium: .35, slow: .6 };
+const CE = window.CE, MAXS = 600, LAM = { auto: 'auto', fast: .2, medium: .35, slow: .6 };
 const COLS = ['#ffb4a2','#ffd27a','#b9e4a8','#9fd6e6','#c9b6f2','#f6b0d6','#ffc48c','#a8d8c8','#f3e08a','#b7c8f5','#e8b8a0','#c2e09a'];
-const st = { full: null, capo: 0, tuning: 'std', speed: 'fast', raw: null, rawSr: 0, res: null, audio: null, url: null, cur: -1, sel: null };
-try { const s = JSON.parse(localStorage.getItem('cf-set') || '{}'); if (s.capo >= 0) st.capo = s.capo; if (s.tuning) st.tuning = s.tuning; if (LAM[s.speed]) st.speed = s.speed; } catch (e) {}
-const save = () => { try { localStorage.setItem('cf-set', JSON.stringify({ capo: st.capo, tuning: st.tuning, speed: st.speed })); } catch (e) {} };
+const st = { full: null, capo: 0, tuning: 'std', speed: 'auto', raw: null, rawSr: 0, res: null, audio: null, url: null, cur: -1, sel: null };
+try { const s = JSON.parse(localStorage.getItem('cf-set') || '{}'); if (s.capo >= 0) st.capo = s.capo; if (s.tuning) st.tuning = s.tuning; if (s.v === 2 && LAM[s.speed]) st.speed = s.speed; } catch (e) {}
+const save = () => { try { localStorage.setItem('cf-set', JSON.stringify({ v: 2, capo: st.capo, tuning: st.tuning, speed: st.speed })); } catch (e) {} };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = t => { const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1); };
 const fmt0 = t => { t = Math.floor(t); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
@@ -865,12 +900,12 @@ $('rec').onclick = () => recOn ? stop() : start();
 async function start() {
   showErr('');
   if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia)
-    return showErr('This page can only use the microphone when it is opened from a secure web address (https). Open the hosted link, or use "Or open an audio or video file" below.');
+    return showErr('This page can only use the microphone when it is opened from a secure web address (https). Open the hosted link, or use "Open an audio file" or "Use a video" below.');
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } });
   } catch (e) {
     const n = e && e.name;
-    if (window.self !== window.top) return showErr('The microphone is not available in this preview window. Open the hosted link of Chord Finder in Safari or Chrome, or use "Or open an audio or video file" below.');
+    if (window.self !== window.top) return showErr('The microphone is not available in this preview window. Open the hosted link of Chord Finder in Safari or Chrome, or use "Open an audio file" or "Use a video" below.');
     return showErr(n === 'NotAllowedError' || n === 'SecurityError'
       ? 'Microphone access was blocked. On iPhone: Settings, Safari, Microphone, set to Ask or Allow, then reload. On a computer: click the icon left of the web address and allow the microphone. If you are viewing this inside another app, open it in Safari or Chrome instead.'
       : n === 'NotFoundError' ? 'No microphone was found on this device.' : 'The microphone could not be started (' + (n || 'unknown error') + ').');
@@ -944,7 +979,7 @@ function offerBtn(msg, label, fn) {
 }
 // Fallback for videos the browser cannot decode directly (iPhone screen recordings):
 // play the video silently at double speed with pitch correction off, capture the sound, then slow it back down.
-async function viaPlayback(f) {
+async function viaPlayback(f, onProg) {
   const RATE = 2, url = URL.createObjectURL(f), v = document.createElement('video');
   v.playsInline = true; v.preload = 'auto'; v.src = url;
   v.preservesPitch = false; v.webkitPreservesPitch = false; v.mozPreservesPitch = false;
@@ -957,40 +992,102 @@ async function viaPlayback(f) {
     const L = [], R = []; let on = false;
     proc.onaudioprocess = e => { if (!on) return; const ib = e.inputBuffer; L.push(new Float32Array(ib.getChannelData(0))); R.push(new Float32Array(ib.numberOfChannels > 1 ? ib.getChannelData(1) : ib.getChannelData(0))); };
     src.connect(proc); proc.connect(mute); mute.connect(ctx.destination);
-    stage.classList.add('busy'); const bar = $('prog').firstElementChild; bar.style.width = '0';
     v.playbackRate = RATE; v.muted = false; v.volume = 1;
     on = true; await v.play(); v.playbackRate = RATE;
-    await new Promise(res => {
-      const tick = () => { bar.style.width = Math.min(100, v.currentTime / dur * 100).toFixed(0) + '%'; setStatus('Taking the sound out… ' + fmt0(v.currentTime) + ' of ' + fmt0(dur) + '. Keep this page open.'); if (v.ended || v.currentTime >= dur) return res(); setTimeout(tick, 250); };
-      v.onended = res; tick();
+    await new Promise((res, rej) => {
+      let last = -1, still = 0, done = false;
+      const fin = () => { if (!done) { done = true; res(); } };
+      const tick = () => {
+        if (done) return;
+        const t = v.currentTime; onProg(Math.min(1, t / dur), t, dur);
+        if (v.ended || t >= dur - 0.05) return fin();
+        still = t === last ? still + 1 : 0; last = t;
+        if (still >= 12) { if (t >= dur - 1) return fin(); if (v.paused) v.play().catch(() => {}); }
+        if (still >= 40) { done = true; return rej(new Error('stalled')); }
+        setTimeout(tick, 250);
+      };
+      v.onended = fin; tick();
     });
     on = false; v.pause();
     const join = a => { let n = 0; for (const c of a) n += c.length; const o = new Float32Array(n); let k = 0; for (const c of a) { o.set(c, k); k += c.length; } return o; };
-    const l = join(L), r = join(R); stage.classList.remove('busy');
-    let pk = 0; for (let i = 0; i < l.length; i += 64) pk = Math.max(pk, Math.abs(l[i]), Math.abs(r[i]));
-    if (pk < 1e-4) throw new Error('silent');
-    useAudio([l, r], ctx.sampleRate / RATE, f.name);
-  } catch (err) {
-    stage.classList.remove('busy'); setStatus('');
-    showErr(err && err.message === 'silent' ? 'This video seems to have no sound. If it is a screen recording, check that the microphone was on when you recorded it.' : 'The sound could not be taken out of this video on this browser. Try Safari or Chrome, or a shorter clip.');
+    return { chs: [join(L), join(R)], sr: ctx.sampleRate / RATE };
   } finally { try { ctx.close(); } catch (e) {} URL.revokeObjectURL(url); }
 }
+async function decodeFile(f) {
+  const ab = await f.arrayBuffer();
+  const ac = new (window.AudioContext || window.webkitAudioContext)();
+  try {
+    const b = await new Promise((res, rej) => { const p = ac.decodeAudioData(ab, res, rej); if (p && p.then) p.then(res, rej); });
+    return { chs: Array.from({ length: Math.min(2, b.numberOfChannels) }, (_, c) => b.getChannelData(c)), sr: b.sampleRate };
+  } finally { try { ac.close(); } catch (e) {} }
+}
+const silent = a => { let pk = 0; for (const c of a.chs) for (let i = 0; i < c.length; i += 64) pk = Math.max(pk, Math.abs(c[i])); return pk < 1e-4; };
+const baseName = n => (n || 'Chord Finder').replace(/\.[^.]+$/, '').replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Chord Finder';
+async function saveWav(chs, sr, name) {
+  const file = new File([wavMulti(chs, Math.round(sr))], baseName(name) + ' audio.wav', { type: 'audio/wav' });
+  const mobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent));
+  if (mobile && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: file.name }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  const url = URL.createObjectURL(file), a = document.createElement('a');
+  a.href = url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+  toast('Saving ' + file.name + ' (' + (file.size / 1048576).toFixed(1) + ' MB)');
+}
+
+// audio files go straight to analysis
 $('fin').onchange = async e => {
   const f = e.target.files[0]; if (!f) return; e.target.value = '';
-  showErr(''); const vid = /^video\//.test(f.type) || /\.(mp4|mov|m4v|webm|3gp|qt)$/i.test(f.name);
-  setStatus((vid ? 'Taking the sound out of ' : 'Opening ') + f.name + '…');
-  if (f.size > 600e6) toast('Large file. This may take a while or fail on a phone.');
-  try {
-    const ab = await f.arrayBuffer();
-    const ac = new (window.AudioContext || window.webkitAudioContext)();
-    const b = await new Promise((res, rej) => { const p = ac.decodeAudioData(ab, res, rej); if (p && p.then) p.then(res, rej); });
-    ac.close && ac.close();
-    useAudio(Array.from({ length: b.numberOfChannels }, (_, c) => b.getChannelData(c)), b.sampleRate, f.name);
-  } catch (err) {
-    setStatus('');
-    if (vid) offerBtn('This video needs a different method: it plays silently in the background at double speed while the sound is captured. A 1-minute clip takes about 30 seconds.', 'Take the sound out', () => viaPlayback(f));
-    else showErr('That file could not be read as audio. Try an MP3, M4A, WAV or video file.');
+  if (/^video\//.test(f.type)) return openVideo(f);
+  showErr(''); setStatus('Opening ' + f.name + '…');
+  try { const a = await decodeFile(f); useAudio(a.chs, a.sr, f.name); }
+  catch (err) { setStatus(''); showErr('That file could not be read as audio. Try an MP3, M4A or WAV file, or use "Use a video" for videos.'); }
+};
+
+// ---------- video to audio ----------
+const V = { f: null, a: null, url: null, aurl: null };
+$('vin').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) openVideo(f); };
+$('vClose').onclick = () => { $('vidW').hidden = true; $('vPrev').removeAttribute('src'); $('vAud').removeAttribute('src'); };
+function vState(msg, btns, prog) {
+  $('vStat').textContent = msg;
+  $('vProg').hidden = prog == null; if (prog != null) $('vProg').firstElementChild.style.width = (prog * 100).toFixed(0) + '%';
+  $('vBtns').innerHTML = (btns || []).map(([id, label, ghost]) => `<button class="btn${ghost ? ' ghost' : ''}" data-v="${id}">${esc(label)}</button>`).join('');
+}
+async function openVideo(f) {
+  showErr(''); V.f = f; V.a = null;
+  if (V.url) URL.revokeObjectURL(V.url); if (V.aurl) URL.revokeObjectURL(V.aurl);
+  V.url = URL.createObjectURL(f); $('vPrev').src = V.url; $('vAud').hidden = true; $('vAud').removeAttribute('src');
+  $('vName').textContent = f.name + ' · ' + (f.size / 1048576).toFixed(1) + ' MB';
+  $('vidW').hidden = false; $('vidW').scrollIntoView({ behavior: 'auto', block: 'start' });
+  vState('Getting the sound out of the video…', [], 0.05);
+  if (f.size > 600e6) toast('Large video. This may take a while or fail on a phone.');
+  try { const a = await decodeFile(f); if (V.f !== f) return; ready(a); }
+  catch (err) {
+    if (V.f !== f) return;
+    vState('This video needs one more tap. The page will play it silently in the background at double speed and capture the sound. A 1-minute video takes about 30 seconds. Keep this page open.', [['slow', 'Take the sound out']]);
   }
+}
+function ready(a) {
+  if (silent(a)) { vState('This video has no sound. If it is a screen recording, the microphone has to be on while recording: long-press the record button in Control Center and turn Microphone on.', [['pick', 'Choose another video', true]]); return; }
+  V.a = a; const dur = a.chs[0].length / a.sr;
+  if (V.aurl) URL.revokeObjectURL(V.aurl);
+  const prev = Math.min(a.chs[0].length, Math.floor(a.sr * 1800));
+  V.aurl = URL.createObjectURL(new Blob([wavMulti(a.chs.map(c => c.subarray(0, prev)), Math.round(a.sr))], { type: 'audio/wav' }));
+  $('vAud').src = V.aurl; $('vAud').hidden = false;
+  vState('Audio ready · ' + fmt0(dur) + '. Listen to check it, then choose what to do.', [['use', 'Find the chords'], ['save', 'Save the audio', true]]);
+}
+$('vBtns').onclick = async e => {
+  const b = e.target.closest('[data-v]'); if (!b) return; const act = b.dataset.v, f = V.f;
+  if (act === 'pick') return $('vin').click();
+  if (act === 'slow') {
+    vState('Taking the sound out… keep this page open.', [], 0);
+    try { const a = await viaPlayback(f, (p, t, d) => vState('Taking the sound out… ' + fmt0(t) + ' of ' + fmt0(d) + '. Keep this page open.', [], p)); if (V.f === f) ready(a); }
+    catch (err) { vState('The sound could not be taken out of this video on this browser. Try Safari or Chrome, or a shorter clip.', [['pick', 'Choose another video', true]]); }
+    return;
+  }
+  if (!V.a) return;
+  if (act === 'save') return saveWav(V.a.chs, V.a.sr, f.name);
+  if (act === 'use') { $('vAud').pause(); useAudio(V.a.chs, V.a.sr, f.name); }
 };
 
 // ---------- analysis ----------
@@ -1003,6 +1100,7 @@ async function analyse() {
   } catch (e) { stage.classList.remove('busy'); setStatus(''); showErr('Something went wrong while analysing (' + e.message + '). Please try again.'); return; }
   stage.classList.remove('busy');
   const r = st.res;
+  $('autoB').textContent = st.speed === 'auto' && r.speed ? 'Auto · ' + r.speed : 'Auto';
   if (!r.segs.length) { setStatus('No chords could be heard. Try again closer to the microphone.'); return; }
   setStatus('Done. ' + r.segs.length + ' found. Saved to your history. Record again any time.');
   makeAudio(); render(); saveHist();
@@ -1221,20 +1319,11 @@ function wavMulti(chs, sr) {
   let o = 44; for (let i = 0; i < n; i++) for (let c = 0; c < nc; c++) { const x = Math.max(-1, Math.min(1, chs[c][i])); v.setInt16(o, x < 0 ? x * 32768 : x * 32767, true); o += 2; }
   return buf;
 }
-$('saveA').onclick = async () => {
+$('saveA').onclick = () => {
   const src = st.full || (st.res && st.res.x ? { chs: [st.res.x], sr: st.res.sr } : null);
   if (!src) return toast('No audio stored for this one');
   const h = loadH().find(e => e.id === st.histId);
-  const base = ((h && h.name) || st.src || 'Chord Finder').replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Chord Finder';
-  const file = new File([wavMulti(src.chs, Math.round(src.sr))], base + ' audio.wav', { type: 'audio/wav' });
-  const mobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent));
-  if (mobile && navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: file.name }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
-  }
-  const url = URL.createObjectURL(file), a = document.createElement('a');
-  a.href = url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 30000);
-  toast('Saving ' + file.name + ' (' + (file.size / 1048576).toFixed(1) + ' MB)');
+  saveWav(src.chs, src.sr, (h && h.name) || st.src);
 };
 
 // ---------- history ----------
