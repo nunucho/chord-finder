@@ -78,6 +78,9 @@ main{padding:26px 0 60px}
 .tlw{overflow-x:auto;border-radius:12px;background:var(--card);scrollbar-width:thin}
 .tl{position:relative;height:58px;min-width:100%}
 .blk{position:absolute;top:6px;bottom:6px;border-radius:8px;display:flex;align-items:center;padding:0 8px;font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;cursor:pointer;border:0;color:#1a1210;text-align:left}
+.blk.nt{border-radius:999px;top:14px;bottom:14px;font-size:13px}
+.cc.wide{grid-column:span 2}.fb{width:100%;height:auto;display:block}
+.pos{font-size:14px;color:var(--mute);text-align:center}.pos b{color:var(--ink)}
 .blk.u{background-image:repeating-linear-gradient(135deg,transparent 0 6px,rgba(0,0,0,.08) 6px 12px)}
 .blk.on{outline:3px solid var(--ink);outline-offset:-3px}
 .ph{position:absolute;top:0;bottom:0;width:2px;background:var(--acc);pointer-events:none;left:0}
@@ -109,6 +112,17 @@ h2.sec{font-size:22px;margin:0 0 12px}
 .unc{display:grid;gap:8px;margin:18px 0 30px}
 .unc div{border-left:3px solid var(--warnl);padding:4px 0 4px 12px;font-size:15px}
 .unc i{font-style:normal;color:var(--mute);font-variant-numeric:tabular-nums;margin-right:8px}
+.hist{margin:34px 0 26px}
+.hnote{font-size:13px;color:var(--mute)}
+.hi{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;border-top:1px solid var(--line);padding:12px 0}
+.hi.on .hn{color:var(--acc)}
+.hn{font-weight:600;font-size:16px;background:none;border:0;padding:0;text-align:left;cursor:pointer;color:inherit;min-height:28px}
+.hm{font-size:13px;color:var(--mute);grid-column:1}
+.hc{font-size:14px;grid-column:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ha{grid-column:2;grid-row:1/span 3;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.ha button{min-height:40px;padding:0 12px;font-size:14px}
+.hi input{font:inherit;font-size:16px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+@media(max-width:600px){.hi{grid-template-columns:minmax(0,1fr)}.ha{grid-column:1;grid-row:auto;justify-content:flex-start}.hc{white-space:normal}}
 .how{border-top:1px solid var(--line);padding-top:18px;color:var(--mute);font-size:14px;max-width:760px}
 .how summary{cursor:pointer;color:var(--ink);font-weight:600;min-height:44px;display:flex;align-items:center}
 .toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translate(-50%,140%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:15px;transition:transform .25s,opacity .25s;z-index:5;opacity:0;visibility:hidden}
@@ -143,8 +157,8 @@ h2.sec{font-size:22px;margin:0 0 12px}
   <h2>Record, then learn it</h2>
   <ol>
    <li>Press the red button and allow the microphone.</li>
-   <li>Play. Single chords, a strumming pattern or a whole song.</li>
-   <li>Press stop. You get every chord in order, with a diagram for each.</li>
+   <li>Play. Chords, a strumming pattern, single notes, a riff or a whole song. It works out which is which by itself.</li>
+   <li>Press stop. You get every chord and note in order, with a diagram for each. Each recording is saved in History at the bottom of the page.</li>
   </ol>
   <p>If you know a capo or a different tuning was used, set it above and the diagrams change to match. Changing these settings after a recording redraws the diagrams straight away.</p>
  </div>
@@ -160,7 +174,7 @@ h2.sec{font-size:22px;margin:0 0 12px}
   <div class="grid2">
    <aside class="now" id="now"></aside>
    <section>
-    <h2 class="sec">Chords in this recording</h2>
+    <h2 class="sec" id="libH">Chords in this recording</h2>
     <div class="lib" id="lib"></div>
     <div class="seqbar"><h2 class="sec">In order</h2><button class="btn ghost" id="copy">Copy chords</button></div>
     <div class="seq" id="seq"></div>
@@ -168,9 +182,13 @@ h2.sec{font-size:22px;margin:0 0 12px}
    </section>
   </div>
  </div>
+ <section class="hist" id="histW" hidden>
+  <div class="seqbar"><h2 class="sec">History</h2><span class="hnote">Saved on this device only</span></div>
+  <div id="hist"></div>
+ </section>
  <details class="how" id="how">
   <summary>How it works, and its limits</summary>
-  <p>The recording is analysed on your device. Nothing is uploaded. The page breaks the sound into short slices, works out which notes are ringing in each slice, and matches them against major, minor, seventh, suspended, diminished and power chords. It then smooths the result so a fast change is caught but a single scratchy strum is not.</p>
+  <p>The recording is analysed on your device. Nothing is uploaded. The page breaks the sound into short slices, works out which notes are ringing in each slice, and matches them against major, minor, seventh, suspended, diminished and power chords. When only one note is ringing it names that note instead, and shows every place on the neck where it can be played. The sound alone cannot say which string was used, so the easiest position is shown first. It then smooths the result so a fast change is caught but a single scratchy strum is not.</p>
   <p>Where the sound is unclear it uses music theory: it works out the key, then prefers chords that belong to that key, that follow common moves (such as V to I) and that repeat elsewhere in the recording. Those chords are marked with a dashed outline and the next most likely options are listed.</p>
   <p>A capo or a different tuning cannot be heard directly, because a G shape with a capo on fret 2 makes exactly the same notes as an A chord. The page only suggests one when there are clues: notes lower than a standard low E suggest a lowered tuning, and chords that become simple open shapes with a capo suggest a capo. Set them yourself when you know. With a capo set, diagrams count frets from the capo, so the capo acts as the nut.</p>
   <p>Works best with one guitar, close to the microphone, in a quiet room. Singing, drums or a band make results less reliable. Recordings stop automatically after 10 minutes to protect the phone's memory.</p>
@@ -279,9 +297,50 @@ function liveChord(raw, sr) {
   (F[N1] || (F[N1] = makeFFT(N1)))(x, x.length - N1, m1); (F[N2] || (F[N2] = makeFFT(N2)))(x, x.length - N2, m2);
   const c = new Float32Array(12), b = new Float32Array(12), sc = new Float32Array(K);
   chroma(m1, N1, d.sr, 105, 2500, 0, c); bassChroma(m2, N2, d.sr, b);
+  const mp = monoPitch(m1, N1, d.sr, 0);
+  if (mp && mp.ratio >= MONO) return noteName(Math.round(mp.midi));
   frameScores(c, b, null, sc);
   let bi = 0; for (let i = 1; i < K; i++) if (sc[i] > sc[bi]) bi = i;
   return chordName(Math.floor(bi / NQ), bi % NQ);
+}
+
+// single-note detector: how much of the spectrum one harmonic series explains
+function monoPitch(mag, N, sr, off) {
+  const k0 = Math.max(2, Math.ceil(70 * N / sr)), k1 = Math.min(N / 2 - 2, Math.floor(3000 * N / sr));
+  let mx = 0; for (let k = k0; k <= k1; k++) if (mag[k] > mx) mx = mag[k];
+  if (mx <= 0) return null;
+  const P = []; let tot = 0, me = 0;
+  for (let k = k0; k <= k1; k++) {
+    const b = mag[k]; if (b < mx * 0.04 || b < mag[k - 1] || b < mag[k + 1]) continue;
+    const a = mag[k - 1], c = mag[k + 1], den = a - 2 * b + c, p = den ? 0.5 * (a - c) / den : 0;
+    const e = b; P.push({ f: (k + p) * sr / N, e }); tot += e; if (e > me) me = e;
+  }
+  const series = used => {
+    let best = null;
+    for (const c of P) {
+      if (used.has(c) || c.f < 75 || c.f > 1400 || c.e < 0.1 * me) continue;
+      let ex = 0, fs = 0; const hit = [];
+      for (const q of P) {
+        if (used.has(q)) continue;
+        const h = Math.round(q.f / c.f); if (h < 1 || h > 40) continue;
+        if (Math.abs(1200 * Math.log2(q.f / (h * c.f))) < (h < 8 ? 25 : 40)) { ex += q.e; fs += q.f / h * q.e; hit.push(q); }
+      }
+      if (!best || ex > best.ex * 1.02) best = { ex, f: fs / ex, hit };
+    }
+    return best;
+  };
+  const b1 = series(new Set());
+  if (!b1) return null;
+  const b2 = series(new Set(b1.hit));
+  const mi = f => 69 + 12 * Math.log2(f / 440) - off;
+  return { midi: mi(b1.f), ratio: b1.ex / tot, midi2: b2 ? mi(b2.f) : 0, ratio2: b2 ? (b1.ex + b2.ex) / tot : b1.ex / tot };
+}
+const MONO = 0.88; let ON = 1.3;
+const noteName = m => ROOTS[md(m, 12)] + (Math.floor(m / 12) - 1);
+function notePositions(midi, tuningId, capo) {
+  const tu = TUNINGS.find(t => t.id === tuningId) || TUNINGS[0], out = [];
+  tu.s.forEach((o, i) => { const f = midi - o - capo; if (f >= 0 && f <= 15) out.push({ string: i, fret: f }); });
+  return out.sort((a, b) => a.fret - b.fret || b.string - a.string);
 }
 
 function bassChroma(mag, N, sr, out, off = 0) {
@@ -376,6 +435,7 @@ async function analyse(raw, rawSr, opt = {}) {
   const S = new Float32Array(T * NS), C = new Float32Array(T * 12), B = new Float32Array(T * 12);
   const c = new Float32Array(12), b = new Float32Array(12), sc = new Float32Array(K);
   const low = []; // lowest-note evidence
+  const MR = new Float32Array(T), MP = new Float32Array(T), MR2 = new Float32Array(T), MP2 = new Float32Array(T);
   let voiced = 0;
   for (let t = 0; t < T; t++) {
     const o = t * NS;
@@ -384,6 +444,9 @@ async function analyse(raw, rawSr, opt = {}) {
     fft1(x, t * hop, m1); fft2(x, t * hop - N1 / 2, m2);
     chroma(m1, N1, sr, 105, 2500, off, c); bassChroma(m2, N2, sr, b, off);
     C.set(c, t * 12); B.set(b, t * 12);
+    let mp = monoPitch(m1, N1, sr, off);
+    if (!mp || mp.ratio < MONO || mp.midi < 50) { const m2p = monoPitch(m2, N2, sr, off); if (m2p && (!mp || m2p.ratio > mp.ratio)) mp = m2p; }
+    if (mp) { MR[t] = mp.ratio; MP[t] = mp.midi; MR2[t] = mp.ratio2; MP2[t] = mp.midi2; }
     frameScores(c, b, null, sc);
     for (let s = 0; s < K; s++) S[o + s] = sc[s];
     S[o + K] = 0.15;
@@ -465,6 +528,7 @@ async function analyse(raw, rawSr, opt = {}) {
   // drop faint, doubtful leftovers (ringing out at the end, noise at the start)
   while (segs.length > 1 && segs[segs.length - 1].unsure && segs[segs.length - 1].lv < 0.35) segs.pop();
   while (segs.length > 1 && segs[0].unsure && segs[0].lv < 0.35 && segs[0].t1 - segs[0].t0 < 0.6) segs.shift();
+  segs = splitNotes(segs, { rms, thr, MR, MP, MR2, MP2, T, hop, sr });
   const dur = x.length / sr;
 
   // tuning hints
@@ -478,9 +542,81 @@ async function analyse(raw, rawSr, opt = {}) {
   }
   const cents = Math.round(off * 100);
   // capo suggestion
-  const capo = suggestCapo(segs);
+  const capo = suggestCapo(segs.filter(g => g.kind !== 'note'));
   prog(1);
   return { segs, dur, key, cents, tuning, capo, x, sr };
+}
+
+// turn mostly single-note stretches into individual notes
+function splitNotes(segs, { rms, thr, MR, MP, MR2, MP2, T, hop, sr }) {
+  const fs = hop / sr, sh = (sizes(sr).N1 / 2 - 1.5 * hop) / sr, minF = Math.max(2, Math.round(0.07 / fs));
+  const tf = t => Math.max(0, Math.min(T, Math.round((t - sh) / fs)));
+  const out = []; let lastM = -1, lastT = -99;
+  const lastNote = t => (t - lastT <= 12 ? lastM : (MR[t - 1] >= MONO ? Math.round(MP[t - 1]) : -1));
+  for (const g of segs) {
+    const a = tf(g.t0), b = tf(g.t1); let v = 0, mono = 0;
+    const raw = [];
+    for (let t = a; t < b; t++) {
+      let m = -1;
+      if (rms[t] >= thr) {
+        v++;
+        if (MR[t] >= MONO) m = Math.round(MP[t]);
+        else if (MR2[t] >= MONO && t > 0) {
+          // two notes: the new one plus the previous one still ringing
+          const prev = lastNote(t);
+          if (prev >= 0 && Math.abs(MP2[t] - prev) < 0.5) m = Math.round(MP[t]);
+          else if (prev >= 0 && Math.abs(MP[t] - prev) < 0.5) m = Math.round(MP2[t]);
+        }
+        if (m >= 0) mono++;
+      }
+      raw.push(m); if (m >= 0) lastM = m, lastT = t;
+    }
+    if (v < 2 || mono / v < 0.5) { out.push(g); continue; }
+    const nt = raw.map((m, i) => { if (m < 0) return -1; const w = raw.slice(Math.max(0, i - 2), i + 3).filter(v => v >= 0).sort((p, q) => p - q); return w[w.length >> 1]; });
+    const runs = [];
+    for (let i = 0; i < nt.length; i++) {
+      const t = a + i, m = nt[i], L = runs[runs.length - 1];
+      // a fresh pluck of the same note: level had dropped from its peak, then jumps back up
+      const onset = L && L.m === m && i - L.i0 >= 4 && L.mn < 0.85 * L.pk && rms[t] > ON * L.mn && rms[t] > thr * 1.5;
+      if (L && L.m === m && !onset) { L.i1 = i + 1; if (rms[t] > L.pk) { L.pk = rms[t]; L.mn = rms[t]; } else L.mn = Math.min(L.mn, rms[t]); continue; }
+      runs.push({ m, i0: i, i1: i + 1, on: !!onset, pk: rms[t], mn: rms[t] });
+    }
+    // absorb tiny runs into the previous one, then re-join same-note pieces not split by a new pluck
+    const clean = [];
+    for (const r of runs) {
+      const L = clean[clean.length - 1];
+      if (r.i1 - r.i0 < minF && L) { L.i1 = r.i1; continue; }
+      if (L && L.m === r.m && !r.on) { L.i1 = r.i1; continue; }
+      clean.push(r);
+    }
+    const kept = [], cand = clean.filter(r => r.m >= 0 && r.i1 - r.i0 >= minF);
+    cand.forEach((r, j) => {
+      const L = kept[kept.length - 1], N = cand[j + 1];
+      // a "re-pluck" that is really the next note arriving is not a new note
+      const fake = r.on && r.i1 - r.i0 < 3 * minF && N && N.m !== r.m && N.i0 - r.i1 <= 2;
+      if (L && L.m === r.m && (!r.on || fake) && r.i0 - L.i1 <= 4) { L.i1 = r.i1; return; }
+      kept.push(r);
+    });
+    const notes = kept.map(r => {
+      let hit = 0; for (let i = r.i0; i < r.i1; i++) if (raw[i] === r.m) hit++;
+      const conf = hit / (r.i1 - r.i0);
+      return { kind: 'note', midi: r.m, s: 1000 + r.m, r: md(r.m, 12), q: -1, name: noteName(r.m),
+        t0: Math.max(0, (a + r.i0) * fs + sh), t1: (a + r.i1) * fs + sh, conf, unsure: conf < 0.6, alts: [], lv: g.lv };
+    });
+    // tidy: drop slivers and octave slips, then re-join split notes
+    const tidy = [];
+    for (const nt of notes) {
+      const L = tidy[tidy.length - 1];
+      if (L && (nt.t1 - nt.t0 < 0.1 || (Math.abs(nt.midi - L.midi) === 12 && nt.conf < 0.75))) { L.t1 = nt.t1; continue; }
+      tidy.push(nt);
+    }
+    for (let j = 1; j < tidy.length - 1; j++) { // A, tiny B, A  ->  A
+      const A = tidy[j - 1], B = tidy[j], C = tidy[j + 1];
+      if (A.midi === C.midi && B.t1 - B.t0 < 0.14 && B.conf < 0.8) { A.t1 = C.t1; tidy.splice(j, 2); j--; }
+    }
+    if (tidy.length) out.push(...tidy); else out.push(g);
+  }
+  return out;
 }
 
 function countVoiced(rms, thr, a, b) { let n = 0; for (let t = a; t < b; t++) if (rms[t] >= thr) n++; return n; }
@@ -511,7 +647,7 @@ function mergeSame(a) {
   const o = [];
   for (const g of a) {
     const L = o[o.length - 1];
-    const near = L && g.t0 - L.t1 < 0.3;
+    const near = L && g.t0 - L.t1 < 0.3 && L.kind !== 'note' && g.kind !== 'note';
     if (near && L.s === g.s) { L.t1 = g.t1; L.unsure = L.unsure && g.unsure; if (!L.unsure) L.alts = []; }
     else if (near && L.r === g.r && Q[L.q].fam === Q[g.q].fam && (L.unsure || g.unsure) &&
       (L.alts.some(a => a.name === g.name) || g.alts.some(a => a.name === L.name))) {
@@ -686,7 +822,7 @@ function encodeWav(x, sr) {
   return buf;
 }
 
-G.CE = { ROOTS, Q, analyse, liveChord, shapeFor, stdShape, findShape, TUNINGS, chordName, encodeWav, decimate, md, diatonic };
+G.CE = { makeFFT, setOn: v => { ON = v; }, ROOTS, Q, analyse, notePositions, noteName, monoPitch, liveChord, shapeFor, stdShape, findShape, TUNINGS, chordName, encodeWav, decimate, md, diatonic };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
@@ -787,7 +923,7 @@ function stop() {
   $('live').innerHTML = '';
   const x = new Float32Array(len); let o = 0; for (const c of chunks) { x.set(c, o); o += c.length; } chunks = [];
   if (len < recSr * 0.5) { setStatus('That was too short. Record at least a second or two.'); $('timer').textContent = ''; return; }
-  st.raw = x; st.rawSr = recSr; analyse();
+  st.raw = x; st.rawSr = recSr; st.histId = null; st.src = 'Recording'; analyse();
 }
 
 // ---------- file ----------
@@ -802,7 +938,7 @@ $('fin').onchange = async e => {
     const n = Math.min(b.length, Math.floor(b.sampleRate * MAXS)), x = new Float32Array(n);
     for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) x[i] += d[i] / b.numberOfChannels; }
     if (b.length > n) toast('Only the first 10 minutes are analysed');
-    stopPlayback(); st.raw = x; st.rawSr = b.sampleRate; analyse();
+    stopPlayback(); st.raw = x; st.rawSr = b.sampleRate; st.histId = null; st.src = f.name.replace(/\.[^.]+$/, ''); analyse();
   } catch (err) { setStatus(''); showErr('That file could not be read as audio. Try an MP3, M4A or WAV file.'); }
 };
 
@@ -817,8 +953,8 @@ async function analyse() {
   stage.classList.remove('busy');
   const r = st.res;
   if (!r.segs.length) { setStatus('No chords could be heard. Try again closer to the microphone.'); return; }
-  setStatus('Done. ' + r.segs.length + ' chord' + (r.segs.length > 1 ? 's' : '') + ' found. Record again any time.');
-  makeAudio(); render();
+  setStatus('Done. ' + r.segs.length + ' found. Saved to your history. Record again any time.');
+  makeAudio(); render(); saveHist();
   setTimeout(() => $('res').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }), 60);
 }
 
@@ -862,13 +998,16 @@ function render() {
   $('empty').hidden = true; $('res').hidden = false;
   const u = uniq(), nu = r.segs.filter(g => g.unsure).length;
   $('sumH').textContent = 'Key of ' + r.key.name;
-  $('sumP').textContent = `${u.length} different chord${u.length > 1 ? 's' : ''} · ${r.segs.length} change${r.segs.length > 1 ? 's' : ''} · ${fmt0(r.dur)}` + (nu ? ` · ${nu} unclear` : '');
+  const nc = u.filter(x => x.g.kind !== 'note').length, nn = r.segs.filter(g => g.kind === 'note').length;
+  const pl = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+  $('sumP').textContent = [nc ? pl(nc, 'different chord') : '', nn ? pl(nn, 'single note') : '', fmt0(r.dur), nu ? nu + ' unclear' : ''].filter(Boolean).join(' · ');
+  $('libH').textContent = nc && nn ? 'Chords and notes in this recording' : nn ? 'Notes in this recording' : 'Chords in this recording';
   $('tdur').textContent = fmt0(r.dur);
   const pat = pattern(r.segs.map(g => g.name));
   $('pat').hidden = !pat; if (pat) $('pat').innerHTML = 'Repeating pattern: <b>' + pat.p.map(esc).join(' – ') + '</b> <span>played ' + pat.n + ' times</span>';
   // timeline
   const tl = $('tl'); tl.style.width = Math.max(100, r.dur * 64) + 'px'; tl.style.minWidth = '100%';
-  tl.innerHTML = r.segs.map((g, i) => `<button class="blk${g.unsure ? ' u' : ''}" data-i="${i}" style="left:${(g.t0 / r.dur * 100).toFixed(3)}%;width:${((g.t1 - g.t0) / r.dur * 100).toFixed(3)}%;background-color:${colour(g.name)}" aria-label="${esc(g.name)} at ${fmt(g.t0)}">${esc(g.name)}${g.unsure ? '?' : ''}</button>`).join('') + '<div class="ph" id="ph"></div>';
+  tl.innerHTML = r.segs.map((g, i) => `<button class="blk${g.unsure ? ' u' : ''}${g.kind === 'note' ? ' nt' : ''}" data-i="${i}" style="left:${(g.t0 / r.dur * 100).toFixed(3)}%;width:${((g.t1 - g.t0) / r.dur * 100).toFixed(3)}%;background-color:${colour(g.name)}" aria-label="${esc(g.name)} at ${fmt(g.t0)}">${esc(g.name)}${g.unsure ? '?' : ''}</button>`).join('') + '<div class="ph" id="ph"></div>';
   // sequence
   $('seq').innerHTML = r.segs.map((g, i) => `<button class="chip${g.unsure ? ' u' : ''}" data-i="${i}"><b>${esc(g.name)}${g.unsure ? '?' : ''}</b><i>${fmt(g.t0)}</i></button>`).join('');
   // unsure explanations
@@ -887,6 +1026,7 @@ function pattern(a) {
   return best && best.n * best.p.length >= a.length * 0.4 ? best : null;
 }
 function why(g) {
+  if (g.kind === 'note') return 'Probably ' + g.name + '. Other strings were ringing at the same time, so this note was hard to pick out.';
   const k = st.res.key.name, alts = g.alts.map(a => a.name);
   let s = 'Probably ' + g.name + '.';
   if (alts.length) {
@@ -901,7 +1041,7 @@ function why(g) {
 function renderNotes() {
   const r = st.res, n = [];
   if (r.capo && st.capo === 0) {
-    const shapes = [...new Set(r.segs.map(g => CE.chordName(CE.md(g.r - r.capo.fret, 12), g.q)))].slice(0, 6).join(', ');
+    const shapes = [...new Set(r.segs.filter(g => g.kind !== 'note').map(g => CE.chordName(CE.md(g.r - r.capo.fret, 12), g.q)))].slice(0, 6).join(', ');
     n.push(`<div class="note"><p><b>Possibly capo on fret ${r.capo.fret}.</b> With a capo there, these chords become easy open shapes (${esc(shapes)}). A capo cannot be heard for certain, so this is a suggestion.</p><button class="btn" data-capo="${r.capo.fret}">Use capo ${r.capo.fret}</button></div>`);
   }
   if (r.tuning && (st.tuning === 'std' || st.tuning === 'eb' && r.tuning.id !== 'eb')) {
@@ -917,7 +1057,7 @@ $('notes').onclick = e => {
   if (b.dataset.tun) { st.tuning = b.dataset.tun; toast('Tuning set'); }
   save(); syncSet(); renderNotes(); renderShapes();
 };
-function shapeOf(g) { try { return CE.shapeFor(g.r, g.q, st.tuning, st.capo); } catch (e) { return null; } }
+function shapeOf(g) { if (g.kind === 'note') return null; try { return CE.shapeFor(g.r, g.q, st.tuning, st.capo); } catch (e) { return null; } }
 function shapeNote(g, sh) {
   if (!sh) return '';
   const tu = CE.TUNINGS.find(t => t.id === st.tuning);
@@ -925,9 +1065,31 @@ function shapeNote(g, sh) {
   if (!sh.name && st.tuning !== 'std') return 'in ' + tu.name.split(' (')[0];
   return '';
 }
+const STRN = ['6th','5th','4th','3rd','2nd','1st'];
+function strName(i) { const tu = CE.TUNINGS.find(t => t.id === st.tuning); const n = CE.ROOTS[(tu.s[i] + st.capo) % 12]; return (i === 0 ? 'low ' : i === 5 ? 'high ' : '') + n + ' string'; }
+function posText(p) { return strName(p.string) + ', ' + (p.fret === 0 ? 'open' : 'fret ' + p.fret) + (st.capo && p.fret ? ' from the capo' : ''); }
+function notePos(g) { return CE.notePositions(g.midi, st.tuning, st.capo); }
+// horizontal fretboard: high string on top, like guitar tab
+function board(g, big) {
+  const ps = notePos(g); if (!ps.length) return '<p class="pos">Out of range for this tuning and capo.</p>';
+  const mf = Math.max(5, Math.min(15, Math.max(...ps.map(p => p.fret)) + 1));
+  const L = 36, R = 314, T = 12, gap = 16, W = (R - L) / mf, H = T + gap * 5 + 22;
+  const yS = i => T + (5 - i) * gap, xF = f => f === 0 ? L - 11 : L + (f - 0.5) * W;
+  let s = `<svg class="fb" viewBox="0 0 320 ${H}" ${big ? 'style="max-width:420px"' : ''} role="img" aria-label="Fretboard showing ${esc(g.name)}">`;
+  s += `<rect x="${L - 3}" y="${T - 2}" width="4" height="${gap * 5 + 4}" fill="currentColor"/>`;
+  for (let f = 1; f <= mf; f++) s += `<line x1="${L + f * W}" x2="${L + f * W}" y1="${T}" y2="${T + gap * 5}" stroke="currentColor" stroke-opacity=".3"/>`;
+  for (const f of [3, 5, 7, 9, 12, 15]) if (f <= mf) s += `<text x="${L + (f - 0.5) * W}" y="${H - 4}" text-anchor="middle" font-size="10" fill="currentColor" opacity=".55">${f}</text>`;
+  const tu = CE.TUNINGS.find(t => t.id === st.tuning);
+  for (let i = 0; i < 6; i++) s += `<line x1="${L}" x2="${R}" y1="${yS(i)}" y2="${yS(i)}" stroke="currentColor" stroke-opacity=".55" stroke-width="${0.8 + (5 - i) * 0.25}"/><text x="2" y="${yS(i) + 4}" font-size="10" fill="currentColor" opacity=".6">${CE.ROOTS[(tu.s[i] + st.capo) % 12]}</text>`;
+  ps.forEach((p, k) => { const x = xF(p.fret), y = yS(p.string);
+    s += k === 0 ? `<circle cx="${x}" cy="${y}" r="7.5" fill="var(--acc)"/>` : `<circle cx="${x}" cy="${y}" r="6.5" fill="var(--bg)" stroke="var(--acc)" stroke-width="2"/>`; });
+  return s + '</svg>';
+}
 function renderShapes() {
   if (!st.res) return;
   $('lib').innerHTML = uniq().map(({ g, n }) => {
+    if (g.kind === 'note') { const ps = notePos(g);
+      return `<button class="cc wide" data-name="${esc(g.name)}"><h4>${esc(g.name)}</h4>${board(g)}<span class="sh">${ps[0] ? esc(posText(ps[0])) : ''}</span><span class="ct">${n}×</span></button>`; }
     const sh = shapeOf(g);
     return `<button class="cc" data-name="${esc(g.name)}"><h4>${esc(g.name)}</h4>${diagram(sh)}<span class="sh">${esc(shapeNote(g, sh))}</span><span class="ct">${n}×</span></button>`;
   }).join('');
@@ -939,11 +1101,19 @@ function highlight(force) {
   for (const b of $('tl').querySelectorAll('.blk')) b.classList.toggle('on', +b.dataset.i === st.cur);
   for (const b of $('seq').children) b.classList.toggle('on', +b.dataset.i === st.cur);
   for (const b of $('lib').children) b.classList.toggle('on', st.cur >= 0 && b.dataset.name === g.name);
+  if (g.kind === 'note') {
+    const ps = notePos(g);
+    $('now').innerHTML = `<span class="lab">${st.cur < 0 ? 'First' : 'Now'} · ${fmt(g.t0)}</span><h3>${esc(g.name)}${g.unsure ? '?' : ''}</h3>${board(g, true)}` +
+      (ps.length ? `<span class="pos">Easiest: <b>${esc(posText(ps[0]))}</b></span>` + (ps.length > 1 ? `<span class="pos">Same note: ${ps.slice(1).map(p => esc(posText(p))).join('; ')}</span>` : '') : '') +
+      (g.unsure ? `<span class="why">${esc(why(g))}</span>` : '') +
+      `<span class="nx">${nx ? 'Next: <b>' + esc(nx.name) + '</b>' : 'Last one'}</span>`;
+    return;
+  }
   const sh = shapeOf(g), note = shapeNote(g, sh);
-  $('now').innerHTML = `<span class="lab">${st.cur < 0 ? 'First chord' : 'Now'} · ${fmt(g.t0)}</span><h3>${esc(g.name)}${g.unsure ? '?' : ''}</h3>${diagram(sh, true)}` +
+  $('now').innerHTML = `<span class="lab">${st.cur < 0 ? 'First' : 'Now'} · ${fmt(g.t0)}</span><h3>${esc(g.name)}${g.unsure ? '?' : ''}</h3>${diagram(sh, true)}` +
     (note ? `<span class="lab">${esc(note)}${st.capo ? ', capo ' + st.capo : ''}</span>` : st.capo ? `<span class="lab">capo ${st.capo}</span>` : '') +
     (g.unsure ? `<span class="why">${esc(why(g))}</span>` : '') +
-    `<span class="nx">${nx ? 'Next: <b>' + esc(nx.name) + '</b>' : 'Last chord'}</span>`;
+    `<span class="nx">${nx ? 'Next: <b>' + esc(nx.name) + '</b>' : 'Last one'}</span>`;
 }
 const onPick = e => { const b = e.target.closest('[data-i]'); if (b) seek(st.res.segs[+b.dataset.i].t0 + 0.01); };
 $('tl').onclick = onPick; $('seq').onclick = onPick;
@@ -989,6 +1159,78 @@ function diagram(sh, big) {
   }
   return s + '</svg>';
 }
+
+// ---------- history ----------
+const HK = 'cf-hist', MAXH = 60, MAXAUDIO = 25;
+const loadH = () => { try { return JSON.parse(localStorage.getItem(HK) || '[]'); } catch (e) { return []; } };
+const storeH = h => { try { localStorage.setItem(HK, JSON.stringify(h)); return true; } catch (e) { return false; } };
+let dbP = null;
+function db() {
+  if (dbP) return dbP;
+  dbP = new Promise((res, rej) => { try { const q = indexedDB.open('chord-finder', 1); q.onupgradeneeded = () => q.result.createObjectStore('audio'); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); } catch (e) { rej(e); } });
+  return dbP;
+}
+async function idb(mode, fn) { const d = await db(); return new Promise((res, rej) => { const tx = d.transaction('audio', mode), r = fn(tx.objectStore('audio')); tx.oncomplete = () => res(r && r.result); tx.onerror = () => rej(tx.error); }); }
+const slim = segs => segs.map(g => ({ name: g.name, t0: +g.t0.toFixed(3), t1: +g.t1.toFixed(3), r: g.r, q: g.q, kind: g.kind, midi: g.midi, unsure: !!g.unsure, alts: g.alts || [], inKey: g.inKey }));
+async function saveHist() {
+  const r = st.res, h = loadH(), now = new Date();
+  const entry = { segs: slim(r.segs), key: r.key, cents: r.cents, tuning: r.tuning, capo: r.capo, dur: r.dur, sr: r.sr, speed: st.speed };
+  if (st.histId) { const e = h.find(x => x.id === st.histId); if (e) Object.assign(e, entry); storeH(h); renderHist(); return; }
+  const id = 'r' + now.getTime();
+  const name = (st.src || 'Recording') + ' · ' + now.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ', ' + now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  h.unshift({ id, name, when: now.getTime(), ...entry, audio: false });
+  while (h.length > MAXH) { const old = h.pop(); idb('readwrite', s => s.delete(old.id)).catch(() => {}); }
+  st.histId = id;
+  try {
+    const x = r.x, a = new Int16Array(x.length); let mx = 0; for (let i = 0; i < x.length; i++) mx = Math.max(mx, Math.abs(x[i]));
+    const g = mx ? 0.95 / mx : 1; for (let i = 0; i < x.length; i++) a[i] = x[i] * g * 32767;
+    await idb('readwrite', s => s.put(a.buffer, id)); h[0].audio = true;
+    h.filter(e => e.audio).slice(MAXAUDIO).forEach(e => { e.audio = false; idb('readwrite', s => s.delete(e.id)).catch(() => {}); });
+  } catch (e) {}
+  if (!storeH(h)) { h.splice(MAXH / 2); storeH(h); }
+  renderHist();
+}
+function renderHist() {
+  const h = loadH(); $('histW').hidden = !h.length;
+  $('hist').innerHTML = h.map(e => {
+    const names = e.segs.map(g => g.name), short = names.slice(0, 14).join(' ') + (names.length > 14 ? ' …' : '');
+    const d = new Date(e.when);
+    return `<div class="hi${e.id === st.histId ? ' on' : ''}" data-id="${esc(e.id)}"><button class="hn" data-a="open">${esc(e.name)}</button>
+      <span class="hc">${esc(short)}</span>
+      <span class="hm">Key of ${esc(e.key ? e.key.name : '?')} · ${fmt0(e.dur)} · ${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}${e.audio ? '' : ' · no audio kept'}</span>
+      <span class="ha"><button class="btn ghost" data-a="open">Open</button><button class="btn ghost" data-a="ren">Rename</button><button class="btn ghost" data-a="del">Delete</button></span></div>`;
+  }).join('');
+}
+$('hist').onclick = async e => {
+  const b = e.target.closest('[data-a]'), row = e.target.closest('.hi'); if (!b || !row) return;
+  const id = row.dataset.id, h = loadH(), it = h.find(x => x.id === id); if (!it) return;
+  const a = b.dataset.a;
+  if (a === 'del') {
+    if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Tap again to delete'; setTimeout(() => { if (b.isConnected) { b.dataset.sure = ''; b.textContent = 'Delete'; } }, 3000); return; }
+    storeH(h.filter(x => x.id !== id)); idb('readwrite', s => s.delete(id)).catch(() => {});
+    if (st.histId === id) st.histId = null; renderHist(); toast('Deleted'); return;
+  }
+  if (a === 'ren') {
+    row.querySelector('.hn').outerHTML = `<input class="hin" value="${esc(it.name)}" aria-label="Recording name">`;
+    const inp = row.querySelector('.hin'); inp.focus(); inp.select();
+    const done = () => { const v = inp.value.trim(); if (v) { it.name = v.slice(0, 80); storeH(h); } renderHist(); };
+    inp.onkeydown = k => { if (k.key === 'Enter') done(); if (k.key === 'Escape') renderHist(); }; inp.onblur = done; return;
+  }
+  if (a === 'open') {
+    stopPlayback();
+    st.histId = id; st.raw = null;
+    st.res = { segs: it.segs, key: it.key, cents: it.cents || 0, tuning: it.tuning, capo: it.capo, dur: it.dur, sr: it.sr, x: null };
+    if (it.audio) {
+      try { const buf = await idb('readonly', s => s.get(id));
+        if (buf) { const a16 = new Int16Array(buf), x = new Float32Array(a16.length); for (let i = 0; i < x.length; i++) x[i] = a16[i] / 32768; st.res.x = x; st.raw = x; st.rawSr = it.sr; }
+      } catch (err) {}
+    }
+    if (st.res.x) makeAudio(); else { st.audio = null; $('play').innerHTML = ICON_PLAY; }
+    render(); renderHist(); setStatus('Opened "' + it.name + '".' + (st.res.x ? '' : ' The audio for this one is no longer stored.'));
+    $('res').scrollIntoView({ behavior: 'auto', block: 'start' });
+  }
+};
+renderHist();
 
 addEventListener('resize', () => { if (st.res && st.audio) setTime(st.audio.currentTime, false); });
 if (!window.isSecureContext) setStatus('Open this page from its https link to use the microphone.');
