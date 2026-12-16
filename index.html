@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#3a1d17">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Chord Finder">
+<title>Chord Finder</title>
+<meta name="claude:search" content="A guitar chord finder: press record, play or strum a guitar, and the page lists the chords it heard over time with fingering diagrams. It flags unclear chords with likely alternatives based on the key, and has capo and tuning settings that redraw the diagrams. Deep rosewood header with a large red record button, chord timeline and diagram cards below.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+ --bg:light-dark(#ffffff,#120b09);--ink:light-dark(#1a1210,#f3ebe6);--mute:light-dark(#6d605b,#b3a49d);
+ --wood:#3a1d17;--wood2:#4a2820;--on:#f7eee9;--rec:#ff3b30;--acc:light-dark(#d1341f,#ff6a55);
+ --card:light-dark(#f7f2ef,#1d1411);--line:light-dark(#e6dcd6,#33261f);--warn:light-dark(#fff4e0,#2b2112);--warnl:light-dark(#e8c77d,#6b5525)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;line-height:1.05;margin:0}
+button,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left)) 0 max(16px,env(safe-area-inset-right))}
+
+/* stage */
+.stage{background:radial-gradient(120% 90% at 50% 0%,var(--wood2),var(--wood) 70%);color:var(--on);padding-top:max(18px,env(safe-area-inset-top));padding-bottom:28px;position:relative;overflow:hidden}
+.stage:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(16.66% - 1px),rgba(255,255,255,.05) calc(16.66% - 1px) 16.66%);pointer-events:none}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;position:relative}
+.top h1{font-size:22px;font-weight:800;letter-spacing:-.01em}
+.top a{color:var(--on);opacity:.75;font-size:14px}
+.mid{display:grid;justify-items:center;gap:14px;padding:26px 0 18px;position:relative}
+.rbtn{width:min(46vw,190px);aspect-ratio:1;border-radius:50%;border:0;background:var(--rec);color:#fff;cursor:pointer;display:grid;place-items:center;
+ box-shadow:0 0 0 10px rgba(255,59,48,.16),0 0 0 calc(10px + var(--lv,0) * 40px) rgba(255,59,48,.10),0 18px 40px rgba(0,0,0,.35);transition:box-shadow .08s,transform .15s}
+.rbtn:active{transform:scale(.97)}
+.rbtn span{font-family:Archivo,sans-serif;font-weight:800;font-size:clamp(17px,4.6vw,21px);line-height:1.1;text-align:center;padding:0 18px}
+.rbtn .sq{width:38%;aspect-ratio:1;border-radius:14%;background:#fff;display:none}
+.rec .rbtn .sq{display:block}.rec .rbtn span{display:none}
+.busy .rbtn{opacity:.6;pointer-events:none}
+.status{font-size:16px;min-height:1.6em;text-align:center;opacity:.9}
+.timer{font:600 15px Inter,sans-serif;font-variant-numeric:tabular-nums;opacity:.8}
+.live{font-family:Archivo,sans-serif;font-weight:800;font-size:clamp(40px,11vw,64px);min-height:1.05em;letter-spacing:-.02em}
+.live small{display:block;font:500 13px Inter,sans-serif;opacity:.65;text-align:center;letter-spacing:0}
+.prog{width:min(320px,80vw);height:6px;border-radius:3px;background:rgba(255,255,255,.15);overflow:hidden;display:none}
+.prog i{display:block;height:100%;width:0;background:var(--on);transition:width .15s}
+.busy .prog{display:block}
+.opts{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;position:relative}
+.opt{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:4px 6px 4px 14px;font-size:14px}
+.opt label{opacity:.8}
+.opt select{background:transparent;border:0;color:var(--on);font-weight:600;min-height:40px;padding:0 6px;font-size:16px;cursor:pointer}
+.opt select option{color:#1a1210}
+.seg{display:flex;background:rgba(0,0,0,.18);border-radius:999px;padding:3px}
+.seg button{border:0;background:none;color:var(--on);min-height:38px;padding:0 12px;border-radius:999px;font-size:14px;font-weight:600;cursor:pointer;opacity:.75}
+.seg button[aria-pressed=true]{background:var(--on);color:var(--wood);opacity:1}
+.file{color:var(--on);opacity:.75;font-size:14px;text-align:center;margin-top:14px;position:relative}
+.file label{text-decoration:underline;cursor:pointer;display:inline-block;padding:10px}
+.file input{position:absolute;width:1px;height:1px;opacity:0}
+.err{background:#fff;color:#7a1408;border-radius:12px;padding:12px 16px;max-width:560px;font-size:15px;display:none;text-align:left}
+.err.on{display:block}
+
+/* results */
+main{padding:26px 0 60px}
+.empty{color:var(--mute);max-width:640px}
+.empty h2{font-size:28px;color:var(--ink);margin-bottom:10px}
+.empty ol{padding-left:20px}
+.sum{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 22px;margin-bottom:16px}
+.sum h2{font-size:clamp(30px,6vw,44px);letter-spacing:-.02em}
+.sum p{margin:0;color:var(--mute)}
+.pat{margin:-6px 0 18px;font-size:17px}.pat span{color:var(--mute);font-size:15px}
+.notes{display:grid;gap:10px;margin-bottom:20px}
+.note{background:var(--warn);border:1px solid var(--warnl);border-radius:14px;padding:12px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.note p{margin:0;flex:1 1 260px}
+.btn{border:0;border-radius:999px;background:var(--ink);color:var(--bg);font-weight:600;min-height:44px;padding:0 18px;cursor:pointer;font-size:15px}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.player{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center;margin-bottom:8px}
+.play{width:52px;height:52px;border-radius:50%;border:0;background:var(--acc);color:#fff;cursor:pointer;display:grid;place-items:center}
+.play svg{width:20px;height:20px}
+.tlw{overflow-x:auto;border-radius:12px;background:var(--card);scrollbar-width:thin}
+.tl{position:relative;height:58px;min-width:100%}
+.blk{position:absolute;top:6px;bottom:6px;border-radius:8px;display:flex;align-items:center;padding:0 8px;font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;cursor:pointer;border:0;color:#1a1210;text-align:left}
+.blk.u{background-image:repeating-linear-gradient(135deg,transparent 0 6px,rgba(0,0,0,.08) 6px 12px)}
+.blk.on{outline:3px solid var(--ink);outline-offset:-3px}
+.ph{position:absolute;top:0;bottom:0;width:2px;background:var(--acc);pointer-events:none;left:0}
+.tcap{font-size:13px;color:var(--mute);display:flex;justify-content:space-between;margin-bottom:24px}
+.grid2{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:760px){.grid2{grid-template-columns:minmax(0,1fr)}.now{position:static}}
+.now{background:var(--card);border-radius:18px;padding:18px;display:grid;justify-items:center;gap:6px;position:sticky;top:12px}
+.now .lab{font-size:13px;color:var(--mute)}
+.now h3{font-size:46px;letter-spacing:-.02em}
+.now .nx{font-size:15px;color:var(--mute)}
+.now .nx b{color:var(--ink)}
+.now .why{font-size:14px;color:var(--mute);text-align:center}
+h2.sec{font-size:22px;margin:0 0 12px}
+.lib{display:grid;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:12px;margin-bottom:30px}
+.cc{background:var(--card);border-radius:14px;padding:10px 8px 8px;display:grid;justify-items:center;gap:2px;border:2px solid transparent;cursor:pointer;color:inherit;text-align:center}
+.cc.on{border-color:var(--acc)}
+.cc h4{margin:0;font:800 20px Archivo,sans-serif}
+.cc .sh{font-size:12px;color:var(--mute);min-height:1.2em}
+.cc .ct{font-size:12px;color:var(--mute)}
+.dg{width:100%;max-width:130px;height:auto;display:block}
+.dg text{font-family:Inter,sans-serif}
+.seq{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.chip{border:1px solid var(--line);background:var(--bg);border-radius:10px;min-height:44px;padding:4px 10px;cursor:pointer;display:grid;line-height:1.2;text-align:left;color:inherit}
+.chip b{font-size:16px}.chip i{font-style:normal;font-size:11px;color:var(--mute);font-variant-numeric:tabular-nums}
+.chip.u{border-style:dashed;border-color:var(--warnl);background:var(--warn)}
+.chip.on{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.seqbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px}
+.seqbar h2{margin:0}
+.unc{display:grid;gap:8px;margin:18px 0 30px}
+.unc div{border-left:3px solid var(--warnl);padding:4px 0 4px 12px;font-size:15px}
+.unc i{font-style:normal;color:var(--mute);font-variant-numeric:tabular-nums;margin-right:8px}
+.how{border-top:1px solid var(--line);padding-top:18px;color:var(--mute);font-size:14px;max-width:760px}
+.how summary{cursor:pointer;color:var(--ink);font-weight:600;min-height:44px;display:flex;align-items:center}
+.toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translate(-50%,140%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:15px;transition:transform .25s,opacity .25s;z-index:5;opacity:0;visibility:hidden}
+.toast.on{transform:translate(-50%,0);opacity:1;visibility:visible}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="stage" id="stage">
+ <div class="wrap">
+  <div class="top"><h1>Chord Finder</h1><a href="#how">How it works</a></div>
+  <div class="mid">
+   <div class="live" id="live" aria-live="polite"></div>
+   <button class="rbtn" id="rec" aria-pressed="false" aria-label="Press to record"><span>Press to record</span><i class="sq"></i></button>
+   <div class="timer" id="timer"></div>
+   <div class="prog" id="prog"><i></i></div>
+   <div class="status" id="status">Play or strum near your phone or computer.</div>
+   <div class="err" id="err" role="alert"></div>
+  </div>
+  <div class="opts">
+   <div class="opt"><label for="capo">Capo</label><select id="capo"></select></div>
+   <div class="opt"><label for="tuning">Tuning</label><select id="tuning"></select></div>
+   <div class="opt"><span>Chord changes</span><div class="seg" id="speed" role="group" aria-label="Chord changes">
+    <button data-v="fast">Fast</button><button data-v="medium">Medium</button><button data-v="slow">Slow</button></div></div>
+  </div>
+  <div class="file"><label for="fin">Or open an audio file</label><input type="file" id="fin" accept="audio/*,video/*"></div>
+ </div>
+</header>
+
+<main class="wrap" id="out">
+ <div class="empty" id="empty">
+  <h2>Record, then learn it</h2>
+  <ol>
+   <li>Press the red button and allow the microphone.</li>
+   <li>Play. Single chords, a strumming pattern or a whole song.</li>
+   <li>Press stop. You get every chord in order, with a diagram for each.</li>
+  </ol>
+  <p>If you know a capo or a different tuning was used, set it above and the diagrams change to match. Changing these settings after a recording redraws the diagrams straight away.</p>
+ </div>
+ <div id="res" hidden>
+  <div class="sum"><h2 id="sumH"></h2><p id="sumP"></p></div>
+  <p class="pat" id="pat" hidden></p>
+  <div class="notes" id="notes"></div>
+  <div class="player">
+   <button class="play" id="play" aria-label="Play recording"></button>
+   <div class="tlw" id="tlw"><div class="tl" id="tl"><div class="ph" id="ph"></div></div></div>
+  </div>
+  <div class="tcap"><span>Tap a block to jump there</span><span id="tdur"></span></div>
+  <div class="grid2">
+   <aside class="now" id="now"></aside>
+   <section>
+    <h2 class="sec">Chords in this recording</h2>
+    <div class="lib" id="lib"></div>
+    <div class="seqbar"><h2 class="sec">In order</h2><button class="btn ghost" id="copy">Copy chords</button></div>
+    <div class="seq" id="seq"></div>
+    <div id="uncW" hidden><h2 class="sec" style="margin-top:22px">Not sure about these</h2><div class="unc" id="unc"></div></div>
+   </section>
+  </div>
+ </div>
+ <details class="how" id="how">
+  <summary>How it works, and its limits</summary>
+  <p>The recording is analysed on your device. Nothing is uploaded. The page breaks the sound into short slices, works out which notes are ringing in each slice, and matches them against major, minor, seventh, suspended, diminished and power chords. It then smooths the result so a fast change is caught but a single scratchy strum is not.</p>
+  <p>Where the sound is unclear it uses music theory: it works out the key, then prefers chords that belong to that key, that follow common moves (such as V to I) and that repeat elsewhere in the recording. Those chords are marked with a dashed outline and the next most likely options are listed.</p>
+  <p>A capo or a different tuning cannot be heard directly, because a G shape with a capo on fret 2 makes exactly the same notes as an A chord. The page only suggests one when there are clues: notes lower than a standard low E suggest a lowered tuning, and chords that become simple open shapes with a capo suggest a capo. Set them yourself when you know. With a capo set, diagrams count frets from the capo, so the capo acts as the nut.</p>
+  <p>Works best with one guitar, close to the microphone, in a quiet room. Singing, drums or a band make results less reliable. Recordings stop automatically after 10 minutes to protect the phone's memory.</p>
+ </details>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+/* Chord detection engine. Pure functions, no DOM. */
+(function (G) {
+const ROOTS = ['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
+const Q = [
+  { s: '',     iv: [0,4,7],    pen: 0,    fam: 'M' },
+  { s: 'm',    iv: [0,3,7],    pen: 0,    fam: 'm' },
+  { s: '7',    iv: [0,4,7,10], pen: .045, fam: 'M' },
+  { s: 'm7',   iv: [0,3,7,10], pen: .065,  fam: 'm' },
+  { s: 'maj7', iv: [0,4,7,11], pen: .07, fam: 'M' },
+  { s: 'sus2', iv: [0,2,7],    pen: .045, fam: 'M' },
+  { s: 'sus4', iv: [0,5,7],    pen: .045, fam: 'M' },
+  { s: 'dim',  iv: [0,3,6],    pen: .05,  fam: 'd' },
+  { s: '5',    iv: [0,7],      pen: .06,  fam: 'M' }
+];
+const NQ = Q.length, K = 12 * NQ, NS = K + 1; // last state = no chord
+const md = (a, n) => ((a % n) + n) % n;
+const chordName = (r, q) => ROOTS[md(r,12)] + Q[q].s;
+
+// templates with harmonic content
+const TPL = [];
+for (let r = 0; r < 12; r++) for (let q = 0; q < NQ; q++) {
+  const t = new Float32Array(12);
+  for (const n of Q[q].iv) for (let h = 1; h <= 6; h++)
+    t[md(r + n + Math.round(12 * Math.log2(h)), 12)] += 0.6 ** (h - 1);
+  let s = 0; for (const v of t) s += v * v; s = Math.sqrt(s);
+  for (let i = 0; i < 12; i++) t[i] /= s;
+  TPL.push(t);
+}
+
+function makeFFT(n) {
+  const cos = new Float64Array(n / 2), sin = new Float64Array(n / 2), rev = new Uint32Array(n);
+  const win = new Float64Array(n), re = new Float64Array(n), im = new Float64Array(n);
+  const bits = Math.log2(n) | 0;
+  for (let i = 0; i < n / 2; i++) { cos[i] = Math.cos(2 * Math.PI * i / n); sin[i] = Math.sin(2 * Math.PI * i / n); }
+  for (let i = 0; i < n; i++) {
+    let r = 0, x = i; for (let b = 0; b < bits; b++) { r = (r << 1) | (x & 1); x >>= 1; }
+    rev[i] = r; win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (n - 1));
+  }
+  return function (x, off, out) {
+    const L = x.length;
+    for (let i = 0; i < n; i++) { const j = off + i; re[rev[i]] = (j >= 0 && j < L ? x[j] : 0) * win[i]; im[rev[i]] = 0; }
+    for (let size = 2; size <= n; size <<= 1) {
+      const half = size >> 1, step = n / size;
+      for (let i = 0; i < n; i += size) for (let j = i, k = 0; j < i + half; j++, k += step) {
+        const a = j + half, tr = re[a] * cos[k] + im[a] * sin[k], ti = im[a] * cos[k] - re[a] * sin[k];
+        re[a] = re[j] - tr; im[a] = im[j] - ti; re[j] += tr; im[j] += ti;
+      }
+    }
+    for (let k = 0; k < n / 2; k++) out[k] = Math.sqrt(re[k] * re[k] + im[k] * im[k]);
+  };
+}
+
+function decimate(x, sr) {
+  if (sr < 32000) return { x, sr };
+  const n = x.length >> 1, y = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const j = 2 * i; y[i] = 0.25 * (x[j - 1] || 0) + 0.5 * x[j] + 0.25 * (x[j + 1] || 0); }
+  return { x: y, sr: sr / 2 };
+}
+
+// peak-picked, interpolated pitch-class profile
+function chroma(mag, N, sr, fmin, fmax, off, out) {
+  out.fill(0);
+  const k0 = Math.max(2, Math.ceil(fmin * N / sr)), k1 = Math.min(N / 2 - 2, Math.floor(fmax * N / sr));
+  let mx = 0; for (let k = k0; k <= k1; k++) if (mag[k] > mx) mx = mag[k];
+  if (mx <= 0) return 0;
+  const floor = mx * 0.02;
+  for (let k = k0; k <= k1; k++) {
+    const b = mag[k]; if (b < floor || b < mag[k - 1] || b < mag[k + 1]) continue;
+    const a = mag[k - 1], c = mag[k + 1], den = a - 2 * b + c;
+    const p = den ? 0.5 * (a - c) / den : 0;
+    const f = (k + p) * sr / N, m = 69 + 12 * Math.log2(f / 440) - off;
+    const nr = Math.round(m), d = m - nr, w = Math.cos(Math.PI * d) ** 2;
+    out[md(nr, 12)] += w * Math.log(1 + 100 * b / mx);
+  }
+  let s = 0; for (let i = 0; i < 12; i++) s += out[i] * out[i]; s = Math.sqrt(s);
+  if (s > 0) for (let i = 0; i < 12; i++) out[i] /= s;
+  return s;
+}
+
+function sizes(sr) { const N1 = sr < 30000 ? 4096 : 8192; return { N1, N2: N1 * 2, hop: N1 / 4 }; }
+
+function frameScores(c, bass, keyPrior, out) {
+  for (let r = 0; r < 12; r++) for (let q = 0; q < NQ; q++) {
+    const i = r * NQ + q, t = TPL[i]; let s = 0;
+    for (let j = 0; j < 12; j++) s += c[j] * t[j];
+    out[i] = s + 0.12 * bass[r] - Q[q].pen + (keyPrior ? keyPrior[i] : 0);
+  }
+}
+
+// quick single-shot guess for live display
+function liveChord(raw, sr) {
+  const d = decimate(raw, sr), { N1, N2 } = sizes(d.sr), x = d.x;
+  if (x.length < N1) return null;
+  let e = 0; for (let i = x.length - N1; i < x.length; i++) e += x[i] * x[i];
+  if (Math.sqrt(e / N1) < 0.004) return null;
+  const m1 = new Float32Array(N1 / 2), m2 = new Float32Array(N2 / 2);
+  const F = liveChord.f || (liveChord.f = {});
+  (F[N1] || (F[N1] = makeFFT(N1)))(x, x.length - N1, m1); (F[N2] || (F[N2] = makeFFT(N2)))(x, x.length - N2, m2);
+  const c = new Float32Array(12), b = new Float32Array(12), sc = new Float32Array(K);
+  chroma(m1, N1, d.sr, 105, 2500, 0, c); bassChroma(m2, N2, d.sr, b);
+  frameScores(c, b, null, sc);
+  let bi = 0; for (let i = 1; i < K; i++) if (sc[i] > sc[bi]) bi = i;
+  return chordName(Math.floor(bi / NQ), bi % NQ);
+}
+
+function bassChroma(mag, N, sr, out, off = 0) {
+  chroma(mag, N, sr, 60, 260, off, out);
+  let mx = 0; for (const v of out) mx = Math.max(mx, v);
+  if (mx > 0) for (let i = 0; i < 12; i++) out[i] /= mx;
+}
+
+function viterbi(S, T, lam) {
+  const back = new Int16Array(T * NS); let prev = new Float64Array(NS), cur = new Float64Array(NS);
+  for (let s = 0; s < NS; s++) prev[s] = S[s];
+  for (let t = 1; t < T; t++) {
+    let bp = 0; for (let s = 1; s < NS; s++) if (prev[s] > prev[bp]) bp = s;
+    const sw = prev[bp] - lam, o = t * NS;
+    for (let s = 0; s < NS; s++) {
+      if (prev[s] >= sw) { cur[s] = prev[s] + S[o + s]; back[o + s] = s; }
+      else { cur[s] = sw + S[o + s]; back[o + s] = bp; }
+    }
+    [prev, cur] = [cur, prev];
+  }
+  const path = new Int16Array(T); let b = 0;
+  for (let s = 1; s < NS; s++) if (prev[s] > prev[b]) b = s;
+  for (let t = T - 1; t >= 0; t--) { path[t] = b; b = back[t * NS + b]; }
+  return path;
+}
+
+// ---- music theory ----
+const MAJ_DEG = [[0,'M'],[2,'m'],[4,'m'],[5,'M'],[7,'M'],[9,'m'],[11,'d']];
+function diatonic(key, r, q) { // key = major tonic pc
+  const f = Q[q].fam, deg = md(r - key, 12);
+  if (Q[q].s === '7') return deg === 7 || deg === 2 || deg === 4 || deg === 9; // V7 and secondary dominants
+  return MAJ_DEG.some(([d, fam]) => d === deg && fam === f);
+}
+function estimateKey(segs) {
+  let best = 0, bs = -1;
+  for (let k = 0; k < 12; k++) {
+    let s = 0;
+    for (const g of segs) { const d = g.t1 - g.t0; if (diatonic(k, g.r, g.q)) s += d * (g.r === k && Q[g.q].fam === 'M' ? 1.4 : 1); }
+    if (s > bs) { bs = s; best = k; }
+  }
+  // major or relative minor: compare time on I vs vi
+  let tI = 0, tvi = 0; const rel = md(best + 9, 12);
+  for (const g of segs) { const d = g.t1 - g.t0; if (g.r === best && Q[g.q].fam === 'M') tI += d; if (g.r === rel && Q[g.q].fam === 'm') tvi += d; }
+  const first = segs[0], last = segs[segs.length - 1];
+  if (first && first.r === rel && Q[first.q].fam === 'm') tvi *= 1.3;
+  if (last && last.r === rel && Q[last.q].fam === 'm') tvi *= 1.3;
+  const minor = tvi > tI * 1.15;
+  let total = 0; for (const g of segs) total += g.t1 - g.t0;
+  return { tonic: best, minor, name: minor ? ROOTS[rel] + ' minor' : ROOTS[best] + ' major', fit: total ? bs / total : 0 };
+}
+function goodMove(a, b) { // common progression moves between chord states
+  if (!a || !b) return false; const d = md(b.r - a.r, 12);
+  return d === 5 || d === 7 || d === 2 || d === 10 || d === 3 || d === 9;
+}
+
+// ---- main analysis ----
+async function analyse(raw, rawSr, opt = {}) {
+  const prog = opt.onProgress || (() => {});
+  const lam = opt.lambda ?? 0.2;
+  const { x, sr } = decimate(raw, rawSr);
+  const { N1, N2, hop } = sizes(sr);
+  const T = Math.max(1, Math.floor((x.length - N1) / hop) + 1);
+  const fft1 = makeFFT(N1), fft2 = makeFFT(N2);
+  const m1 = new Float32Array(N1 / 2), m2 = new Float32Array(N2 / 2);
+
+  // energy
+  const rms = new Float32Array(T);
+  for (let t = 0; t < T; t++) { let e = 0; const o = t * hop; for (let i = 0; i < N1; i++) { const v = x[o + i] || 0; e += v * v; } rms[t] = Math.sqrt(e / N1); }
+  const sorted = Array.from(rms).sort((a, b) => a - b);
+  const loud = sorted[Math.floor(sorted.length * 0.95)] || 0;
+  const nf = sorted[Math.floor(sorted.length * 0.1)] || 0;
+  const thr = Math.max(0.003, loud * 0.08, Math.min(loud * 0.5, nf * 2.2));
+
+  // tuning offset (fraction of a semitone)
+  let cx = 0, cy = 0;
+  for (let t = 0; t < T; t += 4) {
+    if (rms[t] < thr) continue;
+    fft2(x, t * hop - N1 / 2, m2);
+    const k0 = Math.ceil(80 * N2 / sr), k1 = Math.floor(1000 * N2 / sr);
+    let mx = 0; for (let k = k0; k <= k1; k++) mx = Math.max(mx, m2[k]);
+    for (let k = k0; k <= k1; k++) {
+      const b = m2[k]; if (b < mx * 0.15 || b < m2[k - 1] || b < m2[k + 1]) continue;
+      const a = m2[k - 1], c = m2[k + 1], den = a - 2 * b + c, p = den ? 0.5 * (a - c) / den : 0;
+      const m = 69 + 12 * Math.log2((k + p) * sr / N2 / 440), d = m - Math.round(m), ang = 2 * Math.PI * d;
+      cx += b * Math.cos(ang); cy += b * Math.sin(ang);
+    }
+  }
+  const off = (cx || cy) ? Math.atan2(cy, cx) / (2 * Math.PI) : 0;
+  prog(0.05);
+
+  // per-frame scores
+  const S = new Float32Array(T * NS), C = new Float32Array(T * 12), B = new Float32Array(T * 12);
+  const c = new Float32Array(12), b = new Float32Array(12), sc = new Float32Array(K);
+  const low = []; // lowest-note evidence
+  let voiced = 0;
+  for (let t = 0; t < T; t++) {
+    const o = t * NS;
+    if (rms[t] < thr) { for (let s = 0; s < K; s++) S[o + s] = 0; S[o + K] = 1; continue; }
+    voiced++;
+    fft1(x, t * hop, m1); fft2(x, t * hop - N1 / 2, m2);
+    chroma(m1, N1, sr, 105, 2500, off, c); bassChroma(m2, N2, sr, b, off);
+    C.set(c, t * 12); B.set(b, t * 12);
+    frameScores(c, b, null, sc);
+    for (let s = 0; s < K; s++) S[o + s] = sc[s];
+    S[o + K] = 0.15;
+    // lowest strong note in 60-90 Hz with prominence
+    const k0 = Math.ceil(60 * N2 / sr), k1 = Math.floor(90 * N2 / sr), k2 = Math.floor(260 * N2 / sr);
+    let bmx = 0, med = []; for (let k = k0; k <= k2; k++) { bmx = Math.max(bmx, m2[k]); med.push(m2[k]); }
+    med.sort((p, q) => p - q); const mdn = med[med.length >> 1];
+    for (let k = k0 + 1; k <= k1; k++) {
+      const v = m2[k];
+      if (v >= m2[k - 1] && v >= m2[k + 1] && v > 0.5 * bmx && v > 6 * mdn) {
+        const a = m2[k - 1], cc = m2[k + 1], den = a - 2 * v + cc, p = den ? 0.5 * (a - cc) / den : 0;
+        const m = 69 + 12 * Math.log2((k + p) * sr / N2 / 440) - off;
+        if (Math.round(m) < 40) low.push(Math.round(m));
+        break;
+      }
+    }
+    if (t % 150 === 0) { prog(0.05 + 0.75 * t / T); await new Promise(r => setTimeout(r)); }
+  }
+  prog(0.82);
+
+  // pass 1
+  const segs1 = toSegs(viterbi(S, T, lam), S, T, hop, sr);
+  const key = estimateKey(segs1);
+  // pass 2 with gentle key prior
+  for (let t = 0; t < T; t++) {
+    if (rms[t] < thr) continue; const o = t * NS;
+    for (let r = 0; r < 12; r++) for (let q = 0; q < NQ; q++) if (diatonic(key.tonic, r, q)) S[o + r * NQ + q] += 0.025;
+  }
+  await new Promise(r => setTimeout(r));
+  const path = viterbi(S, T, lam);
+  let segs = toSegs(path, S, T, hop, sr);
+  prog(0.92);
+
+  // relabel each segment with acoustics + theory, flag doubtful ones
+  const counts = {};
+  for (const g of segs) counts[g.s] = (counts[g.s] || 0) + (g.t1 - g.t0);
+  for (let i = 0; i < segs.length; i++) {
+    const g = segs[i], prevG = segs[i - 1], nextG = segs[i + 1];
+    const f0 = g.f0, f1 = g.f1, n = f1 - f0;
+    const ac = new Float64Array(K);
+    for (let t = f0; t < f1; t++) { if (rms[t] < thr) continue; const o = t * NS; for (let s = 0; s < K; s++) ac[s] += S[o + s]; }
+    const vn = Math.max(1, countVoiced(rms, thr, f0, f1));
+    let lv = 0; for (let t = f0; t < f1; t++) lv += rms[t]; g.lv = lv / Math.max(1, n) / (loud || 1);
+    const cand = [];
+    for (let s = 0; s < K; s++) {
+      const r = Math.floor(s / NQ), q = s % NQ, a = ac[s] / vn;
+      let th = 0;
+      if (diatonic(key.tonic, r, q)) th += 0.02;
+      if (goodMove(prevG, { r })) th += 0.012;
+      if (goodMove({ r }, nextG || null)) th += 0.008;
+      if (counts[s] && s !== g.s) th += Math.min(0.02, counts[s] * 0.004);
+      if (s === g.s) th += Math.min(0.02, (counts[s] - (g.t1 - g.t0)) * 0.004);
+      cand.push({ s, a, sc: a + th });
+    }
+    cand.sort((p, q) => q.sc - p.sc);
+    // prefer the plain triad when a seventh only just wins
+    if (Q[cand[0].s % NQ].iv.length === 4) {
+      const r0 = Math.floor(cand[0].s / NQ), fam = Q[cand[0].s % NQ].fam;
+      const ti = cand.findIndex(cd => Math.floor(cd.s / NQ) === r0 && cd.s % NQ < 2 && Q[cd.s % NQ].fam === fam);
+      if (ti > 0 && cand[0].sc - cand[ti].sc < 0.02) { const [tr] = cand.splice(ti, 1); cand.unshift(tr); }
+    }
+    const top = cand[0];
+    g.s = top.s; g.r = Math.floor(top.s / NQ); g.q = top.s % NQ; g.name = chordName(g.r, g.q);
+    g.conf = top.a;
+    const gap = top.sc - cand[1].sc;
+    g.unsure = top.a < 0.62 || gap < 0.02 || (n * hop / sr) < 0.2 && top.a < 0.7;
+    g.alts = [];
+    if (g.unsure) {
+      for (const cd of cand.slice(1)) {
+        if (g.alts.length >= 2 || cd.sc < top.sc - 0.09) break;
+        const r = Math.floor(cd.s / NQ), q = cd.s % NQ;
+        g.alts.push({ name: chordName(r, q), r, q, inKey: diatonic(key.tonic, r, q) });
+      }
+      g.inKey = diatonic(key.tonic, g.r, g.q);
+    }
+    delete g.f0; delete g.f1;
+  }
+  segs = mergeSame(segs);
+  // drop faint, doubtful leftovers (ringing out at the end, noise at the start)
+  while (segs.length > 1 && segs[segs.length - 1].unsure && segs[segs.length - 1].lv < 0.35) segs.pop();
+  while (segs.length > 1 && segs[0].unsure && segs[0].lv < 0.35 && segs[0].t1 - segs[0].t0 < 0.6) segs.shift();
+  const dur = x.length / sr;
+
+  // tuning hints
+  let tuning = null;
+  if (low.length >= Math.max(6, voiced * 0.04)) {
+    const cnt = {}; for (const m of low) cnt[m] = (cnt[m] || 0) + 1;
+    const m = +Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
+    const map = { 39: ['Eb standard (half-step down)', 'eb'], 38: ['Drop D, or D standard', 'dropd'], 37: ['C# standard / drop C#', null], 36: ['Drop C', 'dropc'] };
+    const hit = map[m] || ['a lower tuning', null];
+    tuning = { note: ROOTS[md(m, 12)] + (Math.floor(m / 12) - 1), text: hit[0], id: hit[1] };
+  }
+  const cents = Math.round(off * 100);
+  // capo suggestion
+  const capo = suggestCapo(segs);
+  prog(1);
+  return { segs, dur, key, cents, tuning, capo, x, sr };
+}
+
+function countVoiced(rms, thr, a, b) { let n = 0; for (let t = a; t < b; t++) if (rms[t] >= thr) n++; return n; }
+
+function toSegs(path, S, T, hop, sr) {
+  const fs = hop / sr, sh = (sizes(sr).N1 / 2 - 1.5 * hop) / sr, minF = Math.max(1, Math.round(0.15 / fs));
+  let segs = [];
+  for (let t = 0; t < T; t++) {
+    const s = path[t], L = segs[segs.length - 1];
+    if (L && L.s === s) L.f1 = t + 1; else segs.push({ s, f0: t, f1: t + 1 });
+  }
+  // absorb very short blips into a neighbour
+  for (let i = 0; i < segs.length; i++) {
+    const g = segs[i];
+    if (g.f1 - g.f0 < minF && segs.length > 1) {
+      const tgt = i > 0 ? segs[i - 1] : segs[i + 1];
+      tgt.f0 = Math.min(tgt.f0, g.f0); tgt.f1 = Math.max(tgt.f1, g.f1);
+      segs.splice(i, 1); i = Math.max(-1, i - 2);
+      segs = mergeRaw(segs);
+    }
+  }
+  return segs.filter(g => g.s !== K).map(g => ({
+    s: g.s, r: Math.floor(g.s / NQ), q: g.s % NQ, f0: g.f0, f1: g.f1, t0: Math.max(0, g.f0 * fs + sh), t1: g.f1 * fs + sh
+  }));
+}
+function mergeRaw(a) { const o = []; for (const g of a) { const L = o[o.length - 1]; if (L && L.s === g.s && L.f1 >= g.f0) L.f1 = g.f1; else o.push(g); } return o; }
+function mergeSame(a) {
+  const o = [];
+  for (const g of a) {
+    const L = o[o.length - 1];
+    const near = L && g.t0 - L.t1 < 0.3;
+    if (near && L.s === g.s) { L.t1 = g.t1; L.unsure = L.unsure && g.unsure; if (!L.unsure) L.alts = []; }
+    else if (near && L.r === g.r && Q[L.q].fam === Q[g.q].fam && (L.unsure || g.unsure) &&
+      (L.alts.some(a => a.name === g.name) || g.alts.some(a => a.name === L.name))) {
+      // same chord heard two ways: keep the plainer name
+      const keep = Q[g.q].iv.length < Q[L.q].iv.length ? g : L, other = keep === g ? L : g;
+      L.s = keep.s; L.q = keep.q; L.name = keep.name; L.t1 = g.t1; L.conf = Math.max(L.conf, g.conf);
+      L.unsure = true; L.alts = [{ name: other.name, r: other.r, q: other.q, inKey: other.inKey }];
+    }
+    else o.push(g);
+  }
+  return o;
+}
+
+// ---- capo / shapes ----
+const OPEN = {
+  'C':  [[-1,3,2,0,1,0],[0,3,2,0,1,0]],
+  'A':  [[-1,0,2,2,2,0],[0,0,1,2,3,0]],
+  'G':  [[3,2,0,0,0,3],[2,1,0,0,0,3]],
+  'E':  [[0,2,2,1,0,0],[0,2,3,1,0,0]],
+  'D':  [[-1,-1,0,2,3,2],[0,0,0,1,3,2]],
+  'Am': [[-1,0,2,2,1,0],[0,0,2,3,1,0]],
+  'Em': [[0,2,2,0,0,0],[0,2,3,0,0,0]],
+  'Dm': [[-1,-1,0,2,3,1],[0,0,0,2,3,1]],
+  'A7': [[-1,0,2,0,2,0],[0,0,2,0,3,0]],
+  'E7': [[0,2,0,1,0,0],[0,2,0,1,0,0]],
+  'D7': [[-1,-1,0,2,1,2],[0,0,0,2,1,3]],
+  'G7': [[3,2,0,0,0,1],[3,2,0,0,0,1]],
+  'C7': [[-1,3,2,3,1,0],[0,3,2,4,1,0]],
+  'B7': [[-1,2,1,2,0,2],[0,2,1,3,0,4]],
+  'Am7':[[-1,0,2,0,1,0],[0,0,2,0,1,0]],
+  'Em7':[[0,2,0,0,0,0],[0,2,0,0,0,0]],
+  'Dm7':[[-1,-1,0,2,1,1],[0,0,0,2,1,1]],
+  'Cmaj7':[[-1,3,2,0,0,0],[0,3,2,0,0,0]],
+  'Fmaj7':[[-1,-1,3,2,1,0],[0,0,3,2,1,0]],
+  'Amaj7':[[-1,0,2,1,2,0],[0,0,2,1,3,0]],
+  'Dmaj7':[[-1,-1,0,2,2,2],[0,0,0,1,2,3]],
+  'Gmaj7':[[3,2,0,0,0,2],[3,2,0,0,0,1]],
+  'Emaj7':[[0,2,1,1,0,0],[0,3,1,2,0,0]],
+  'Asus2':[[-1,0,2,2,0,0],[0,0,1,2,0,0]],
+  'Asus4':[[-1,0,2,2,3,0],[0,0,1,2,3,0]],
+  'Dsus2':[[-1,-1,0,2,3,0],[0,0,0,1,3,0]],
+  'Dsus4':[[-1,-1,0,2,3,3],[0,0,0,1,3,4]],
+  'Esus4':[[0,2,2,2,0,0],[0,2,3,4,0,0]],
+  'E5': [[0,2,2,-1,-1,-1],[0,1,2,0,0,0]],
+  'A5': [[-1,0,2,2,-1,-1],[0,0,1,2,0,0]],
+  'D5': [[-1,-1,0,2,3,-1],[0,0,0,1,3,0]],
+  'Adim':[[-1,0,1,2,1,-1],[0,0,1,3,2,0]]
+};
+const ESH = { '':[[0,2,2,1,0,0],[1,3,4,2,1,1]], 'm':[[0,2,2,0,0,0],[1,3,4,1,1,1]], '7':[[0,2,0,1,0,0],[1,3,1,2,1,1]],
+  'm7':[[0,2,0,0,0,0],[1,3,1,1,1,1]], 'maj7':[[0,2,1,1,0,0],[1,4,2,3,1,1]], 'sus4':[[0,2,2,2,0,0],[1,2,3,4,1,1]],
+  '5':[[0,2,2,null,null,null],[1,3,4,0,0,0]] };
+const ASH = { '':[[null,0,2,2,2,0],[0,1,2,3,4,1]], 'm':[[null,0,2,2,1,0],[0,1,3,4,2,1]], '7':[[null,0,2,0,2,0],[0,1,3,1,4,1]],
+  'm7':[[null,0,2,0,1,0],[0,1,3,1,2,1]], 'maj7':[[null,0,2,1,2,0],[0,1,3,2,4,1]], 'sus2':[[null,0,2,2,0,0],[0,1,3,4,1,1]],
+  'sus4':[[null,0,2,2,3,0],[0,1,2,3,4,1]], '5':[[null,0,2,2,null,null],[0,1,3,4,0,0]], 'dim':[[null,0,1,2,1,null],[0,1,2,4,3,0]] };
+
+function moveShape(sh, r) {
+  if (!sh) return null;
+  const frets = sh[0].map(v => v === null ? -1 : v + r);
+  const fingers = sh[1].map((f, i) => frets[i] <= 0 ? 0 : (r === 0 ? Math.max(1, f - 1) : f));
+  return { frets, fingers };
+}
+// standard-tuning shape for a chord
+function stdShape(r, q) {
+  const nm = chordName(r, q);
+  if (OPEN[nm]) return { frets: OPEN[nm][0].slice(), fingers: OPEN[nm][1].slice() };
+  const s = Q[q].s, re = md(r - 4, 12), ra = md(r - 9, 12);
+  const e = moveShape(ESH[s], re || 12 * 0), a = moveShape(ASH[s], ra);
+  const opts = [];
+  if (e && re > 0) opts.push([re, e]);
+  if (a && ra > 0) opts.push([ra, a]);
+  if (!opts.length) { if (a) opts.push([ra, a]); if (e) opts.push([re, e]); }
+  opts.sort((p, q2) => p[0] - q2[0]);
+  let pick = opts[0] ? opts[0][1] : null;
+  const pos = sh => Math.min(...sh.frets.filter(f => f > 0));
+  if (!pick || pos(pick) > 5) { const f = findShape(TUNINGS[0].s, r, q); if (f && (!pick || pos(f) < pos(pick))) pick = f; }
+  return pick;
+}
+
+// general voicing search for any tuning (open-string midi, low to high)
+function findShape(strings, r, q) {
+  const pcs = Q[q].iv.map(i => md(r + i, 12)), need = Q[q].iv.length >= 4 ? pcs.filter((p, i) => Q[q].iv[i] !== 7) : pcs;
+  let best = null, bs = -1e9;
+  for (let p = 0; p <= 9; p++) {
+    const opt = strings.map(o => {
+      const a = [-1]; if (pcs.includes(md(o, 12))) a.push(0);
+      for (let f = Math.max(1, p); f <= p + 3; f++) if (pcs.includes(md(o + f, 12))) a.push(f);
+      return a;
+    });
+    const cur = new Array(6);
+    (function rec(i) {
+      if (i === 6) {
+        const snd = cur.map((f, j) => f < 0 ? null : strings[j] + f);
+        const idx = snd.map((v, j) => v === null ? -1 : j).filter(j => j >= 0);
+        if (idx.length < (Q[q].s === '5' ? 2 : 4)) return;
+        // mutes only at the bass end, plus optionally the top string
+        const firstS = idx[0];
+        for (let j = firstS; j < 6; j++) if (cur[j] < 0 && j !== 5) return;
+        const rootBass = md(snd[firstS], 12) === r;
+        const have = new Set(idx.map(j => md(snd[j], 12)));
+        if (!need.every(x => have.has(x))) return;
+        const fr = idx.map(j => cur[j]).filter(f => f > 0);
+        const mn = fr.length ? Math.min(...fr) : 0, mx = fr.length ? Math.max(...fr) : 0;
+        if (mx - mn > 3) return;
+        const atMin = fr.filter(f => f === mn).length, fingers = atMin >= 2 && fr.length > 4 ? fr.length - atMin + 1 : fr.length;
+        if (fingers > 4) return;
+        const opens = idx.filter(j => cur[j] === 0).length;
+        const sc = 2 * idx.length + 1.5 * opens - 1.2 * mn - (mx - mn) - 0.5 * fingers - (rootBass ? 0 : 4);
+        if (sc > bs) { bs = sc; best = cur.slice(); }
+        return;
+      }
+      for (const f of opt[i]) { cur[i] = f; rec(i + 1); }
+    })(0);
+  }
+  if (!best) return null;
+  return { frets: best, fingers: assignFingers(best) };
+}
+function assignFingers(frets) {
+  const fr = frets.map((f, i) => [f, i]).filter(([f]) => f > 0);
+  const out = new Array(6).fill(0); if (!fr.length) return out;
+  const mn = Math.min(...fr.map(a => a[0])), atMin = fr.filter(a => a[0] === mn);
+  let n = 1;
+  if (atMin.length >= 2 && fr.length > 4) { for (const [, i] of atMin) out[i] = 1; n = 2; }
+  const rest = fr.filter(a => !(out[a[1]] === 1)).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  for (const [, i] of rest) out[i] = Math.min(4, n++);
+  return out;
+}
+
+const TUNINGS = [
+  { id: 'std',   name: 'Standard (E A D G B E)',      s: [40,45,50,55,59,64] },
+  { id: 'eb',    name: 'Half-step down (Eb)',         s: [39,44,49,54,58,63] },
+  { id: 'dstd',  name: 'Whole-step down (D standard)',s: [38,43,48,53,57,62] },
+  { id: 'dropd', name: 'Drop D (D A D G B E)',        s: [38,45,50,55,59,64] },
+  { id: 'dropc', name: 'Drop C (C G C F A D)',        s: [36,43,48,53,57,62] },
+  { id: 'openg', name: 'Open G (D G D G B D)',        s: [38,43,50,55,59,62] },
+  { id: 'opend', name: 'Open D (D A D F# A D)',       s: [38,45,50,54,57,62] },
+  { id: 'dadgad',name: 'DADGAD',                      s: [38,45,50,55,57,62] }
+];
+// shape to play a sounding chord, given tuning and capo
+function shapeFor(r, q, tuningId, capo) {
+  const tu = TUNINGS.find(t => t.id === tuningId) || TUNINGS[0];
+  const std = TUNINGS[0].s, k = tu.s[0] - std[0];
+  const parallel = tu.s.every((v, i) => v - std[i] === k);
+  if (parallel) {
+    const pr = md(r - capo - k, 12);
+    return { name: chordName(pr, q), ...stdShape(pr, q) };
+  }
+  const shifted = tu.s.map(v => v + capo);
+  const sh = findShape(shifted, md(r, 12), q);
+  return sh ? { name: null, ...sh } : null;
+}
+
+const OPEN_NAMES = new Set(Object.keys(OPEN).filter(n => n !== 'Adim'));
+function suggestCapo(segs) {
+  let tot = 0; for (const g of segs) tot += g.t1 - g.t0;
+  if (!tot) return null;
+  const score = c => { let s = 0; for (const g of segs) if (OPEN_NAMES.has(chordName(md(g.r - c, 12), g.q))) s += g.t1 - g.t0; return s / tot; };
+  const s0 = score(0); let bc = 0, bsc = s0;
+  for (let c = 1; c <= 7; c++) { const s = score(c); if (s > bsc + 1e-9) { bsc = s; bc = c; } }
+  if (bc > 0 && bsc >= 0.75 && bsc - s0 >= 0.3) return { fret: bc, share: bsc, base: s0 };
+  return null;
+}
+
+function encodeWav(x, sr) {
+  const n = x.length, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true);
+  v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+  let mx = 0; for (let i = 0; i < n; i++) mx = Math.max(mx, Math.abs(x[i]));
+  const g = mx > 0 ? 0.9 / mx : 1;
+  for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x[i] * g)) * 32767, true);
+  return buf;
+}
+
+G.CE = { ROOTS, Q, analyse, liveChord, shapeFor, stdShape, findShape, TUNINGS, chordName, encodeWav, decimate, md, diatonic };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+{
+const $ = s => document.getElementById(s);
+const CE = window.CE, MAXS = 600, LAM = { fast: .2, medium: .35, slow: .6 };
+const COLS = ['#ffb4a2','#ffd27a','#b9e4a8','#9fd6e6','#c9b6f2','#f6b0d6','#ffc48c','#a8d8c8','#f3e08a','#b7c8f5','#e8b8a0','#c2e09a'];
+const st = { capo: 0, tuning: 'std', speed: 'fast', raw: null, rawSr: 0, res: null, audio: null, url: null, cur: -1, sel: null };
+try { const s = JSON.parse(localStorage.getItem('cf-set') || '{}'); if (s.capo >= 0) st.capo = s.capo; if (s.tuning) st.tuning = s.tuning; if (LAM[s.speed]) st.speed = s.speed; } catch (e) {}
+const save = () => { try { localStorage.setItem('cf-set', JSON.stringify({ capo: st.capo, tuning: st.tuning, speed: st.speed })); } catch (e) {} };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = t => { const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1); };
+const fmt0 = t => { t = Math.floor(t); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+const toast = m => { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2200); };
+
+// ---------- settings ----------
+$('capo').innerHTML = '<option value="0">None</option>' + Array.from({ length: 11 }, (_, i) => `<option value="${i + 1}">Fret ${i + 1}</option>`).join('');
+$('tuning').innerHTML = CE.TUNINGS.map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('');
+const syncSet = () => {
+  $('capo').value = st.capo; $('tuning').value = st.tuning;
+  for (const b of $('speed').children) b.setAttribute('aria-pressed', b.dataset.v === st.speed);
+};
+syncSet();
+$('capo').onchange = e => { st.capo = +e.target.value; save(); renderShapes(); };
+$('tuning').onchange = e => { st.tuning = e.target.value; save(); renderShapes(); };
+$('speed').onclick = e => { const v = e.target.dataset && e.target.dataset.v; if (!v || v === st.speed) return; st.speed = v; save(); syncSet(); if (st.raw) analyse(); };
+
+// ---------- recording ----------
+let ctx = null, stream = null, proc = null, srcN = null, chunks = [], len = 0, recSr = 0, t0 = 0, tick = 0, recOn = false, level = 0;
+const stage = $('stage');
+const setStatus = m => { $('status').textContent = m; };
+const showErr = m => { const e = $('err'); e.textContent = m; e.classList.toggle('on', !!m); };
+
+$('rec').onclick = () => recOn ? stop() : start();
+
+async function start() {
+  showErr('');
+  if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia)
+    return showErr('This page can only use the microphone when it is opened from a secure web address (https). Open the hosted link, or use "Or open an audio file" below.');
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } });
+  } catch (e) {
+    const n = e && e.name;
+    if (window.self !== window.top) return showErr('The microphone is not available in this preview window. Open the hosted link of Chord Finder in Safari or Chrome, or use "Or open an audio file" below.');
+    return showErr(n === 'NotAllowedError' || n === 'SecurityError'
+      ? 'Microphone access was blocked. On iPhone: Settings, Safari, Microphone, set to Ask or Allow, then reload. On a computer: click the icon left of the web address and allow the microphone. If you are viewing this inside another app, open it in Safari or Chrome instead.'
+      : n === 'NotFoundError' ? 'No microphone was found on this device.' : 'The microphone could not be started (' + (n || 'unknown error') + ').');
+  }
+  try {
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state === 'suspended') await ctx.resume();
+  } catch (e) { stopStream(); return showErr('Audio could not be started on this browser.'); }
+  srcN = ctx.createMediaStreamSource(stream);
+  proc = ctx.createScriptProcessor(4096, 1, 1);
+  const dec = ctx.sampleRate >= 32000; recSr = dec ? ctx.sampleRate / 2 : ctx.sampleRate;
+  chunks = []; len = 0; let last = 0;
+  proc.onaudioprocess = e => {
+    if (!recOn) return;
+    const x = e.inputBuffer.getChannelData(0); let y;
+    if (dec) { y = new Float32Array(x.length >> 1); for (let i = 0; i < y.length; i++) { const j = 2 * i; y[i] = 0.25 * (j ? x[j - 1] : last) + 0.5 * x[j] + 0.25 * x[j + 1]; } last = x[x.length - 1]; }
+    else y = new Float32Array(x);
+    chunks.push(y); len += y.length;
+    let p = 0; for (let i = 0; i < x.length; i += 4) { const a = Math.abs(x[i]); if (a > p) p = a; }
+    level = Math.max(p, level * 0.8);
+  };
+  const mute = ctx.createGain(); mute.gain.value = 0;
+  srcN.connect(proc); proc.connect(mute); mute.connect(ctx.destination);
+  recOn = true; t0 = performance.now(); stopPlayback();
+  stage.classList.add('rec'); $('rec').setAttribute('aria-pressed', 'true'); $('rec').setAttribute('aria-label', 'Stop recording');
+  setStatus('Listening. Press the button again to stop.');
+  let lastLive = 0;
+  const loop = now => {
+    if (!recOn) return;
+    const el = (now - t0) / 1000;
+    $('timer').textContent = fmt0(el) + (el > MAXS - 60 ? '  (stops at ' + fmt0(MAXS) + ')' : '');
+    stage.style.setProperty('--lv', Math.min(1, level * 2.5).toFixed(2));
+    if (now - lastLive > 280) { lastLive = now; liveGuess(); }
+    if (el >= MAXS) { stop(); return; }
+    tick = requestAnimationFrame(loop);
+  };
+  tick = requestAnimationFrame(loop);
+}
+function liveGuess() {
+  const need = recSr < 30000 ? 8192 : 16384; if (len < need) return;
+  const buf = new Float32Array(need); let o = need;
+  for (let i = chunks.length - 1; i >= 0 && o > 0; i--) { const c = chunks[i], n = Math.min(o, c.length); buf.set(c.subarray(c.length - n), o - n); o -= n; }
+  let name = null; try { name = CE.liveChord(buf, recSr); } catch (e) {}
+  $('live').innerHTML = name ? esc(name) + '<small>hearing now</small>' : '';
+}
+function stopStream() { if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; }
+function stop() {
+  recOn = false; cancelAnimationFrame(tick);
+  try { srcN.disconnect(); proc.disconnect(); } catch (e) {}
+  stopStream(); if (ctx) ctx.close().catch(() => {}); ctx = null;
+  stage.classList.remove('rec'); stage.style.setProperty('--lv', 0);
+  $('rec').setAttribute('aria-pressed', 'false'); $('rec').setAttribute('aria-label', 'Press to record');
+  $('live').innerHTML = '';
+  const x = new Float32Array(len); let o = 0; for (const c of chunks) { x.set(c, o); o += c.length; } chunks = [];
+  if (len < recSr * 0.5) { setStatus('That was too short. Record at least a second or two.'); $('timer').textContent = ''; return; }
+  st.raw = x; st.rawSr = recSr; analyse();
+}
+
+// ---------- file ----------
+$('fin').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return; e.target.value = '';
+  showErr(''); setStatus('Opening ' + f.name + '…');
+  try {
+    const ab = await f.arrayBuffer();
+    const ac = new (window.AudioContext || window.webkitAudioContext)();
+    const b = await new Promise((res, rej) => { const p = ac.decodeAudioData(ab, res, rej); if (p && p.then) p.then(res, rej); });
+    ac.close && ac.close();
+    const n = Math.min(b.length, Math.floor(b.sampleRate * MAXS)), x = new Float32Array(n);
+    for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) x[i] += d[i] / b.numberOfChannels; }
+    if (b.length > n) toast('Only the first 10 minutes are analysed');
+    stopPlayback(); st.raw = x; st.rawSr = b.sampleRate; analyse();
+  } catch (err) { setStatus(''); showErr('That file could not be read as audio. Try an MP3, M4A or WAV file.'); }
+};
+
+// ---------- analysis ----------
+async function analyse() {
+  stage.classList.add('busy'); setStatus('Working out the chords…'); $('timer').textContent = '';
+  const bar = $('prog').firstElementChild; bar.style.width = '0';
+  await new Promise(r => setTimeout(r, 30));
+  try {
+    st.res = await CE.analyse(st.raw, st.rawSr, { lambda: LAM[st.speed], onProgress: p => { bar.style.width = (p * 100).toFixed(0) + '%'; } });
+  } catch (e) { stage.classList.remove('busy'); setStatus(''); showErr('Something went wrong while analysing (' + e.message + '). Please try again.'); return; }
+  stage.classList.remove('busy');
+  const r = st.res;
+  if (!r.segs.length) { setStatus('No chords could be heard. Try again closer to the microphone.'); return; }
+  setStatus('Done. ' + r.segs.length + ' chord' + (r.segs.length > 1 ? 's' : '') + ' found. Record again any time.');
+  makeAudio(); render();
+  setTimeout(() => $('res').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }), 60);
+}
+
+// ---------- playback ----------
+const ICON_PLAY = '<svg viewBox="0 0 20 20"><path d="M5 3l12 7-12 7z" fill="currentColor"/></svg>';
+const ICON_PAUSE = '<svg viewBox="0 0 20 20"><path d="M4 3h4v14H4zM12 3h4v14h-4z" fill="currentColor"/></svg>';
+function makeAudio() {
+  stopPlayback(); if (st.url) URL.revokeObjectURL(st.url);
+  st.url = URL.createObjectURL(new Blob([CE.encodeWav(st.res.x, st.res.sr)], { type: 'audio/wav' }));
+  st.audio = new Audio(st.url); st.audio.preload = 'auto';
+  st.audio.onended = () => { $('play').innerHTML = ICON_PLAY; };
+  $('play').innerHTML = ICON_PLAY;
+}
+function stopPlayback() { if (st.audio) { st.audio.pause(); } $('play').innerHTML = ICON_PLAY; }
+$('play').onclick = async () => {
+  const a = st.audio; if (!a) return;
+  if (a.paused) { try { await a.play(); $('play').innerHTML = ICON_PAUSE; $('play').setAttribute('aria-label', 'Pause'); follow(); } catch (e) { toast('Playback was blocked. Tap play again.'); } }
+  else { a.pause(); $('play').innerHTML = ICON_PLAY; $('play').setAttribute('aria-label', 'Play recording'); }
+};
+function follow() {
+  const a = st.audio; if (!a) return;
+  setTime(a.currentTime, !a.paused);
+  if (!a.paused) requestAnimationFrame(follow);
+}
+function seek(t) { if (st.audio) { try { st.audio.currentTime = t; } catch (e) {} } setTime(t, true); }
+function segAt(t) { const s = st.res.segs; let best = -1; for (let i = 0; i < s.length; i++) { if (s[i].t0 <= t + 0.02) best = i; else break; } return best; }
+function setTime(t, scroll) {
+  const r = st.res; if (!r) return;
+  const W = $('tl').offsetWidth; $('ph').style.left = (t / r.dur * W) + 'px';
+  if (scroll) { const w = $('tlw'), x = t / r.dur * W; if (x < w.scrollLeft + 30 || x > w.scrollLeft + w.clientWidth - 60) w.scrollLeft = x - w.clientWidth * 0.3; }
+  const i = segAt(t); if (i !== st.cur) { st.cur = i; highlight(); }
+}
+
+// ---------- rendering ----------
+const colourOf = new Map();
+function colour(name) { if (!colourOf.has(name)) colourOf.set(name, COLS[colourOf.size % COLS.length]); return colourOf.get(name); }
+const uniq = () => { const m = new Map(); for (const g of st.res.segs) { const u = m.get(g.name) || { g, n: 0, d: 0 }; u.n++; u.d += g.t1 - g.t0; m.set(g.name, u); } return [...m.values()]; };
+
+function render() {
+  const r = st.res; colourOf.clear(); st.cur = -1;
+  $('empty').hidden = true; $('res').hidden = false;
+  const u = uniq(), nu = r.segs.filter(g => g.unsure).length;
+  $('sumH').textContent = 'Key of ' + r.key.name;
+  $('sumP').textContent = `${u.length} different chord${u.length > 1 ? 's' : ''} · ${r.segs.length} change${r.segs.length > 1 ? 's' : ''} · ${fmt0(r.dur)}` + (nu ? ` · ${nu} unclear` : '');
+  $('tdur').textContent = fmt0(r.dur);
+  const pat = pattern(r.segs.map(g => g.name));
+  $('pat').hidden = !pat; if (pat) $('pat').innerHTML = 'Repeating pattern: <b>' + pat.p.map(esc).join(' – ') + '</b> <span>played ' + pat.n + ' times</span>';
+  // timeline
+  const tl = $('tl'); tl.style.width = Math.max(100, r.dur * 64) + 'px'; tl.style.minWidth = '100%';
+  tl.innerHTML = r.segs.map((g, i) => `<button class="blk${g.unsure ? ' u' : ''}" data-i="${i}" style="left:${(g.t0 / r.dur * 100).toFixed(3)}%;width:${((g.t1 - g.t0) / r.dur * 100).toFixed(3)}%;background-color:${colour(g.name)}" aria-label="${esc(g.name)} at ${fmt(g.t0)}">${esc(g.name)}${g.unsure ? '?' : ''}</button>`).join('') + '<div class="ph" id="ph"></div>';
+  // sequence
+  $('seq').innerHTML = r.segs.map((g, i) => `<button class="chip${g.unsure ? ' u' : ''}" data-i="${i}"><b>${esc(g.name)}${g.unsure ? '?' : ''}</b><i>${fmt(g.t0)}</i></button>`).join('');
+  // unsure explanations
+  const un = r.segs.map((g, i) => [g, i]).filter(([g]) => g.unsure);
+  $('uncW').hidden = !un.length;
+  $('unc').innerHTML = un.map(([g, i]) => `<div><i>${fmt(g.t0)}</i>${esc(why(g))}</div>`).join('');
+  renderNotes(); renderShapes(); setTime(0, false);
+}
+function pattern(a) {
+  let best = null;
+  for (let L = 2; L <= 8; L++) for (let i = 0; i + L <= a.length; i++) {
+    const p = a.slice(i, i + L); if (new Set(p).size < 2) continue;
+    let n = 0; for (let j = 0; j + L <= a.length;) { if (p.every((v, k) => a[j + k] === v)) { n++; j += L; } else j++; }
+    if (n >= 2 && (!best || n * L > best.n * best.p.length || n * L === best.n * best.p.length && L < best.p.length)) best = { p, n };
+  }
+  return best && best.n * best.p.length >= a.length * 0.4 ? best : null;
+}
+function why(g) {
+  const k = st.res.key.name, alts = g.alts.map(a => a.name);
+  let s = 'Probably ' + g.name + '.';
+  if (alts.length) {
+    const fit = g.alts.filter(a => a.inKey).map(a => a.name);
+    s += ' Could also be ' + alts.join(' or ') + '.';
+    if (fit.length === alts.length && g.inKey) s += ' All of these fit ' + k + '.';
+    else if (g.inKey && !fit.length) s += ' ' + g.name + ' fits ' + k + ' best.';
+    else if (fit.length) s += ' ' + fit.join(' and ') + (fit.length > 1 ? ' fit ' : ' fits ') + k + '.';
+  } else s += ' The sound was faint or muddy here.';
+  return s;
+}
+function renderNotes() {
+  const r = st.res, n = [];
+  if (r.capo && st.capo === 0) {
+    const shapes = [...new Set(r.segs.map(g => CE.chordName(CE.md(g.r - r.capo.fret, 12), g.q)))].slice(0, 6).join(', ');
+    n.push(`<div class="note"><p><b>Possibly capo on fret ${r.capo.fret}.</b> With a capo there, these chords become easy open shapes (${esc(shapes)}). A capo cannot be heard for certain, so this is a suggestion.</p><button class="btn" data-capo="${r.capo.fret}">Use capo ${r.capo.fret}</button></div>`);
+  }
+  if (r.tuning && (st.tuning === 'std' || st.tuning === 'eb' && r.tuning.id !== 'eb')) {
+    const t = CE.TUNINGS.find(x => x.id === r.tuning.id);
+    n.push(`<div class="note"><p><b>Possibly ${esc(r.tuning.text)}.</b> The recording has a low ${esc(r.tuning.note)}, which is lower than a standard-tuned guitar can play.</p>${t ? `<button class="btn" data-tun="${t.id}">Use ${esc(t.name.split(' (')[0])}</button>` : ''}</div>`);
+  }
+  if (Math.abs(r.cents) >= 20) n.push(`<div class="note"><p><b>The guitar sounds about ${Math.abs(r.cents)} cents ${r.cents < 0 ? 'flat' : 'sharp'}</b> compared with standard pitch. The chords are named as if it were in tune.</p></div>`);
+  $('notes').innerHTML = n.join('');
+}
+$('notes').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.capo) { st.capo = +b.dataset.capo; toast('Capo set to fret ' + st.capo); }
+  if (b.dataset.tun) { st.tuning = b.dataset.tun; toast('Tuning set'); }
+  save(); syncSet(); renderNotes(); renderShapes();
+};
+function shapeOf(g) { try { return CE.shapeFor(g.r, g.q, st.tuning, st.capo); } catch (e) { return null; } }
+function shapeNote(g, sh) {
+  if (!sh) return '';
+  const tu = CE.TUNINGS.find(t => t.id === st.tuning);
+  if (sh.name && sh.name !== g.name) return 'play ' + sh.name + ' shape';
+  if (!sh.name && st.tuning !== 'std') return 'in ' + tu.name.split(' (')[0];
+  return '';
+}
+function renderShapes() {
+  if (!st.res) return;
+  $('lib').innerHTML = uniq().map(({ g, n }) => {
+    const sh = shapeOf(g);
+    return `<button class="cc" data-name="${esc(g.name)}"><h4>${esc(g.name)}</h4>${diagram(sh)}<span class="sh">${esc(shapeNote(g, sh))}</span><span class="ct">${n}×</span></button>`;
+  }).join('');
+  highlight(true);
+}
+function highlight(force) {
+  const r = st.res; if (!r) return;
+  const i = st.cur < 0 ? 0 : st.cur, g = r.segs[i], nx = r.segs[i + 1];
+  for (const b of $('tl').querySelectorAll('.blk')) b.classList.toggle('on', +b.dataset.i === st.cur);
+  for (const b of $('seq').children) b.classList.toggle('on', +b.dataset.i === st.cur);
+  for (const b of $('lib').children) b.classList.toggle('on', st.cur >= 0 && b.dataset.name === g.name);
+  const sh = shapeOf(g), note = shapeNote(g, sh);
+  $('now').innerHTML = `<span class="lab">${st.cur < 0 ? 'First chord' : 'Now'} · ${fmt(g.t0)}</span><h3>${esc(g.name)}${g.unsure ? '?' : ''}</h3>${diagram(sh, true)}` +
+    (note ? `<span class="lab">${esc(note)}${st.capo ? ', capo ' + st.capo : ''}</span>` : st.capo ? `<span class="lab">capo ${st.capo}</span>` : '') +
+    (g.unsure ? `<span class="why">${esc(why(g))}</span>` : '') +
+    `<span class="nx">${nx ? 'Next: <b>' + esc(nx.name) + '</b>' : 'Last chord'}</span>`;
+}
+const onPick = e => { const b = e.target.closest('[data-i]'); if (b) seek(st.res.segs[+b.dataset.i].t0 + 0.01); };
+$('tl').onclick = onPick; $('seq').onclick = onPick;
+$('lib').onclick = e => { const b = e.target.closest('.cc'); if (!b) return; const i = st.res.segs.findIndex(g => g.name === b.dataset.name); if (i >= 0) seek(st.res.segs[i].t0 + 0.01); };
+$('copy').onclick = async () => {
+  const s = st.res.segs, lines = []; for (let i = 0; i < s.length; i += 8) lines.push(s.slice(i, i + 8).map(g => g.name + (g.unsure ? '?' : '')).join('  '));
+  let txt = 'Key: ' + st.res.key.name + (st.capo ? '\nCapo ' + st.capo : '') + '\n' + lines.join('\n');
+  try { await navigator.clipboard.writeText(txt); toast('Chords copied'); } catch (e) { toast('Copy is not allowed here'); }
+};
+
+// chord diagram
+function diagram(sh, big) {
+  if (!sh) return '<svg class="dg" viewBox="0 0 120 150"><text x="60" y="80" text-anchor="middle" font-size="12" fill="currentColor" opacity=".6">No simple shape</text></svg>';
+  const fr = sh.frets, fi = sh.fingers, pos = fr.filter(f => f > 0);
+  const mx = pos.length ? Math.max(...pos) : 0, mn = pos.length ? Math.min(...pos) : 1;
+  const base = mx <= 4 ? 1 : mn, rows = Math.max(4, mx - base + 1);
+  const L = 24, Rt = 112, gap = (Rt - L) / 5, T = 30, fh = 96 / rows, H = T + rows * fh + (st.tuning !== 'std' ? 20 : 8);
+  const xs = i => L + i * gap;
+  let s = `<svg class="dg" viewBox="0 0 124 ${H.toFixed(0)}" ${big ? 'style="max-width:210px"' : ''} role="img" aria-label="Chord diagram">`;
+  for (let j = 0; j <= rows; j++) s += `<line x1="${L}" x2="${Rt}" y1="${T + j * fh}" y2="${T + j * fh}" stroke="currentColor" stroke-opacity="${j ? .35 : .5}" stroke-width="1.2"/>`;
+  if (base === 1) s += `<rect x="${L - 1}" y="${T - 4}" width="${Rt - L + 2}" height="5" rx="1.5" fill="currentColor"/>`;
+  else s += `<text x="${L - 6}" y="${T + fh * 0.62}" text-anchor="end" font-size="11" font-weight="600" fill="currentColor">${base}fr</text>`;
+  for (let i = 0; i < 6; i++) s += `<line x1="${xs(i)}" x2="${xs(i)}" y1="${T}" y2="${T + rows * fh}" stroke="currentColor" stroke-opacity=".55" stroke-width="${1.6 - i * 0.15}"/>`;
+  // barre
+  const ones = fr.map((f, i) => [f, i]).filter(([f, i]) => f > 0 && fi[i] === 1);
+  if (ones.length >= 2 && ones.every(([f]) => f === ones[0][0])) {
+    const a = ones[0][1], b = ones[ones.length - 1][1], y = T + (ones[0][0] - base + 0.5) * fh;
+    s += `<rect x="${xs(a) - 8}" y="${y - 8}" width="${xs(b) - xs(a) + 16}" height="16" rx="8" fill="var(--acc)"/>`;
+  }
+  for (let i = 0; i < 6; i++) {
+    const f = fr[i], x = xs(i);
+    if (f < 0) s += `<path d="M${x - 4} ${T - 18}l8 8M${x + 4} ${T - 18}l-8 8" stroke="currentColor" stroke-opacity=".6" stroke-width="1.6"/>`;
+    else if (f === 0) s += `<circle cx="${x}" cy="${T - 14}" r="4.2" fill="none" stroke="currentColor" stroke-width="1.5"/>`;
+    else {
+      const y = T + (f - base + 0.5) * fh;
+      s += `<circle cx="${x}" cy="${y}" r="8.5" fill="var(--acc)"/>`;
+      if (fi[i]) s += `<text x="${x}" y="${y + 4}" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">${fi[i]}</text>`;
+    }
+  }
+  if (st.tuning !== 'std') {
+    const tu = CE.TUNINGS.find(t => t.id === st.tuning);
+    tu.s.forEach((m, i) => { s += `<text x="${xs(i)}" y="${T + rows * fh + 15}" text-anchor="middle" font-size="10" fill="currentColor" opacity=".6">${CE.ROOTS[(m + st.capo) % 12]}</text>`; });
+  }
+  return s + '</svg>';
+}
+
+addEventListener('resize', () => { if (st.res && st.audio) setTime(st.audio.currentTime, false); });
+if (!window.isSecureContext) setStatus('Open this page from its https link to use the microphone.');
+}
+</script>
+</body>
+</html>
